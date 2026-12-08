@@ -16916,15 +16916,11 @@
 },
 "2026:LAC": {
 "hc": "Jim Harbaugh",
-"oc": "Mike McDaniel",
+"oc": null,
 "off": [
 [
 "Head coach",
 "Jim Harbaugh"
-],
-[
-"Offensive coordinator",
-"Mike McDaniel"
 ],
 [
 "Passing game coordinator/quarterbacks",
@@ -16962,7 +16958,8 @@
 "Offensive assistant",
 "Rob Everett"
 ]
-]
+],
+"pc": "Jim Harbaugh"
 },
 "2026:LV": {
 "hc": "Klint Kubiak",
