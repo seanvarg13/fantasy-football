@@ -16916,14 +16916,14 @@
 },
 "2026:LAC": {
 "hc": "Jim Harbaugh",
-"oc": null,
+"oc": "Mike McDaniel Shane Day",
 "off": [
 [
 "Head coach",
 "Jim Harbaugh"
 ],
 [
-"Passing game coordinator/quarterbacks",
+"Interim offensive coordinator/passing game coordinator/quarterbacks",
 "Shane Day"
 ],
 [
@@ -16958,8 +16958,7 @@
 "Offensive assistant",
 "Rob Everett"
 ]
-],
-"pc": "Jim Harbaugh"
+]
 },
 "2026:LV": {
 "hc": "Klint Kubiak",
