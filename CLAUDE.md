@@ -11,7 +11,7 @@ Sean, 13 Oct 2026: "I'd be curious what a fantasy football website in the exact 
 committees but they in fact were not plus cases like Jaylen Warren at rb with points per touch reviving usage and also how coaches
 utilize RBs in the pass game and historically feed their bell cow or rb1 or if it's truly a 1a / Let's make this happen". A site of its own, in its own repo (Sean, 13 Oct 2026: "make it so the baseball and football apps/sites are two different ones not
 one intertwined one" — it began as `football/` inside seanvarg13.github.io and moved here the same day). Same dress as his baseball
-site (the light-blue band with the red stripe, B-Ref tables, Savant percentile bars, boxy buttons, Barlow Condensed + Source Sans 3),
+site (since 1 Jan 2027 the UNC uniform: see the last section, which replaces what the sections before it say about looks, menus and tabs),
 PPR scoring throughout, and its own home-screen app (`manifest.json`, the football icon in `icons/`). No links between the two sites.
 
 **Files**: `index.html` (stamped by `tools/publish.py`: `?v=` = sha1 of every loaded file and `data/*.js`),
@@ -1023,3 +1023,22 @@ Projections; Filters ▸ Position / Season). A row per player-season (his team =
 * **Upside** (`tools/upside.py`, run after `build_pre.py` by the workflow's Preseason step, non-fatal): per skill player, forward-fitted on earlier seasons, **`bo`** = chance he beats his preseason projection by 4+ points a game (gradient-boosted classifier) and **`hi`** = his 80th-percentile points a game (quantile regressor), from the projection, last year's points, age, years in the league, draft round, the market gap and position; written into `data/pre.js` and shown on the Preseason page. Held out 2021-25: the top tenth by `bo` broke out 17.5% of the time against 8.2% for the rest (9.1% base); the ceiling covers 79%. It is a modest lift, not a Golden detector.
 * **ADP**: already automated — the workflow saves FFC's ADP from 15 August (`tools/fetch_adp.py`); 2026 has none only because the step was added after August.
 * Not built yet: a Sleeper League tab (needs a league id), draft tools, the phone bottom bar, a trade / dynasty value number.
+
+## The baseball site's look, and Redraft, Dynasty and Prospects (Sean, 1 Jan 2027: "Make the theme and everything identical. And for it I want to expand it to have fantasy football redraft, dynasty football, college to nfl prospect stuff, and I also want to have like KTC rankings for both dynasty and redraft in there too")
+
+**Where this disagrees with a section above, this one is right**: the Titans scheme, the red stripe, ☰ Menu, Research ▾, the Tables switch, the Google Fonts link and the tab strip under the bars are gone.
+
+* **Look**: two schemes, UNC (`unc-main`, the default) and Cowboys, word for word from the baseball site's `themes.js`; every device moved once (`fb.uniform1`). The styles are the `@layer now` block at the end of
+  `fb.css`, every declaration `!important`: an important rule in a layer beats every rule outside it, so **write new styles there**. `paint()` writes a cell's heat color inline and an important background would cover it, so a rule that
+  colors cells leaves out `[style*="--heat"]`. When the baseball site's look changes, this block is what to change. Fonts are files in `fonts/`. Icons: `node tools/build_icons.cjs` (needs Playwright).
+* **Pages** (`SECTIONS` in `fb.js`): Home, Leaders, Redraft, Dynasty, Prospects, Settings, in the header and a phone's bottom bar. A section's other pages are in the list at the left of its bar (`pagePick`): Teams, Role Watch … under Leaders,
+  Projections, Start / sit, My league … under Redraft. `#dynasty` is the rankings now; the old Dynasty page is Career years (`#classes`). A new page goes in `SECTIONS`, `LIST_PAGES` if it is a list, and `route()`.
+* **A player's page**: the jersey header, then tabs (`playerTabs`): Stats (Bio and Usage, the season table, the bars), xFP build-up, Neutral FP/G, Game log, Usage trend, Backfield, College, and Bio last on a phone.
+* **Trade values** (`tools/build_values.py` → `data/values.js`): FantasyCalc's public API, from trades in real leagues, 12 teams, PPR, one quarterback and superflex, redraft and dynasty; the experts are FantasyPros' consensus from DynastyProcess's
+  open data (no superflex list for redraft). **KeepTradeCut's numbers can't be used**: its terms forbid automated collection and showing them on another site. FantasyCalc's tiers are by position, so the heavier lines show with one position picked.
+  FantasyCalc has to stay credited on the pages.
+* **Prospects** (`tools/build_prospects.py` → `data/prospects.js`, loaded only where needed): everyone drafted at the four positions since 2013 with his college seasons and first three NFL years, and the next class off ESPN's board.
+  Proj = PPR points a game of his best season in his first three (ridge by position on production, size and pick). **Held out class by class it is no better than the pick alone** (r, projection / pick / production alone: WR .61 / .62 / .33, RB .67 / .68 / .37,
+  QB .77 / .74 / .43, TE .67 / .66 / .39); the page says so. The next class has no picks yet, so ESPN's board stands in, untested. Opponents aren't adjusted for. ESPN numbers players differently before 2019, so those are matched by name, last season and school.
+* **The update** redoes both on its Monday, Tuesday and Friday runs all year; a failure keeps the last file.
+* **Not built**: a mock draft room like the baseball site's. It needs redraft draft positions, which come out in the summer.

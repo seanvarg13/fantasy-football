@@ -22,7 +22,7 @@ def stamp():
     build = h.hexdigest()[:10]
     p = os.path.join(ROOT, "index.html")
     s = open(p).read()
-    s = re.sub(r'\?v=[^"]*"', f'?v={build}"', s)
+    s = re.sub(r'((?:js|css))\?v=[^"]*"', rf'\1?v={build}"', s)   # the fonts keep their own
     s = re.sub(r'window\.FB_BUILD = "[^"]*"', f'window.FB_BUILD = "{build}"', s)
     open(p, "w").write(s)
     return build
