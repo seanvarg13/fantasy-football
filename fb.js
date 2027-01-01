@@ -31,8 +31,8 @@
     return loading[y];
   }
 
-  // ---------- formatting and colour ----------
-  // the colour scale is the baseball site's, verbatim (23 Oct 2026): Savant's blue → pale teal → red blended in CIE Lab (d3's interpolateLab,
+  // ---------- formatting and color ----------
+  // the color scale is the baseball site's, verbatim (23 Oct 2026): Savant's blue → pale teal → red blended in CIE Lab (d3's interpolateLab,
   // D50 white), clamped at the 5th / 95th and held flat from the 45th to the 55th; white digits on any fill darker than a mid tone (the reds
   // from about the 74th percentile, the blues from about the 29th), near-black on the pale ends and the teal. A straight sRGB blend of the
   // same stops had sat off it at every percentile but 0 / 50 / 100 and flipped its ink in a different place, so the two sites' cells now
@@ -356,7 +356,7 @@
 
   // ---------- B-Ref table helper ----------
   // groups: [{ name, end, cls, cols: [{ h, cls, t, onSort, lit }] }]; end draws the 2px red rule after the group's last column. On a phone the
-  // sorted column (lit) moves to sit right after the frozen columns, so the coloured column is on screen beside the name — the baseball's
+  // sorted column (lit) moves to sit right after the frozen columns, so the colored column is on screen beside the name — the baseball's
   // Leaderboard orders a phone's columns that way (Rk · Player · headline · the rest); the over-header's spans, the rules and every row follow
   // the new order (addRow takes the cells in the groups' own order and re-sorts them). opts.front = false leaves the order alone.
   function table(groups, opts = {}) {
@@ -372,12 +372,12 @@
       }
     }
     const t = el("table", "br"), th = el("thead"), tb = el("tbody");
-    if (groups.some((g) => g.name)) { const o = el("tr", "over"); for (const g of groups) { const c = el("th", g.end ? "ge" : "", g.name || ""); c.colSpan = g.cols.length; if (g.cls) c.className += " " + g.cls; o.append(c); } th.append(o); }
+    if (groups.some((g) => g.name)) { const o = el("tr", "over"); for (const [gi, g] of groups.entries()) { if (gi && groups[gi - 1].end) o.append(el("th", "gapc")); const c = el("th", g.end ? "ge" : "", g.name || ""); c.colSpan = g.cols.length; if (g.cls) c.className += " " + g.cls; o.append(c); } th.append(o); }
     const h = el("tr");
-    for (const g of groups) g.cols.forEach((c, i) => { const cell = el("th", [c.cls || "", i === g.cols.length - 1 && g.end ? "ge" : ""].join(" ").trim(), c.h); if (c.t) cell.title = c.t; if (c.onSort) { cell.classList.add("sort"); cell.addEventListener("click", c.onSort); } if (c.lit) cell.classList.add("lit"); h.append(cell); });
+    for (const [gi, g] of groups.entries()) g.cols.forEach((c, i) => { if (!i && gi && groups[gi - 1].end) h.append(el("th", "gapc")); const cell = el("th", [c.cls || "", i === g.cols.length - 1 && g.end ? "ge" : ""].join(" ").trim(), c.h); if (c.t) cell.title = c.t; if (c.onSort) { cell.classList.add("sort"); cell.addEventListener("click", c.onSort); } if (c.lit) cell.classList.add("lit"); h.append(cell); });
     th.append(h); t.append(th, tb);
     const ends = []; let i = 0; for (const g of groups) { i += g.cols.length; if (g.end) ends.push(i - 1); }
-    t.addRow = (cells, cls) => { if (order && cells.length === order.length) cells = order.map((j) => cells[j]); const tr = el("tr", cls || ""); cells.forEach((c, j) => { const td = c instanceof Node ? c : el("td", null, c == null ? "" : String(c)); if (ends.includes(j)) td.classList.add("ge"); tr.append(td); }); tb.append(tr); return tr; };
+    t.addRow = (cells, cls) => { if (order && cells.length === order.length) cells = order.map((j) => cells[j]); const tr = el("tr", cls || ""); cells.forEach((c, j) => { const td = c instanceof Node ? c : el("td", null, c == null ? "" : String(c)); if (ends.includes(j)) td.classList.add("ge"); tr.append(td); if (ends.includes(j) && j < cells.length - 1) tr.append(el("td", "gapc")); }); tb.append(tr); return tr; };
     const box = el("div", "tbox"); box.append(t); t.box = box;   // the framed box; a list page's is the one scroller on the page, a detail page's slides sideways
     return t;
   }
@@ -393,19 +393,28 @@
   // the baseball site's header (23 Oct 2026): the band with the red rule, every page a white boxy button in the condensed face — the
   // current one filled navy — and the search at the right; on a phone the search and a "☰ Menu" button share the one line and the
   // pages open under it as a grid of the same buttons (body.navopen), closing on a pick, a page change or a tap elsewhere
-  const PAGES = [["#week", "This week"], ["#league", "League"], ["#leaders", "Leaders"], ["#teams", "Teams"], ["#roles", "Role Watch"], ["#trends", "Trends"], ["#proj", "Projections"], ["#preseason", "Preseason"], ["#archetypes", "Breakout types"], ["#schedule", "Schedule"], ["#backfields", "Backfields"], ["#coaches", "Coaches"], ["#dynasty", "Dynasty"], ["#settings", "Settings"]];
+  // the pages, by the section each is listed under (1 Jan 2027: redraft, dynasty and prospects are sections of their own). The header and a phone's
+  // bottom bar name the sections; a section's other pages are in the list at the left of its bar
+  const SECTIONS = [
+    ["home", "Home", [["home", "Home"]]],
+    ["leaders", "Leaders", [["leaders", "Player leaders"], ["teams", "Teams"], ["roles", "Role Watch"], ["trends", "Trends"], ["backfields", "Backfields"], ["coaches", "Coaches"]]],
+    ["redraft", "Redraft", [["redraft", "Redraft rankings"], ["proj", "Projections"], ["week", "Start / sit"], ["league", "My league"], ["schedule", "Schedule"], ["preseason", "Preseason"], ["archetypes", "Breakout types"]]],
+    ["dynasty", "Dynasty", [["dynasty", "Dynasty rankings"], ["classes", "Career years"]]],
+    ["prospects", "Prospects", [["prospects", "Prospects"]]],
+    ["settings", "Settings", [["settings", "Settings"]]]];
+  const sectionOf = (page) => { const x = SECTIONS.find((g) => g[2].some((q) => q[0] === page)); return x ? x[0] : page === "team" || page === "coach" ? "leaders" : null; };
+  const ICONS = {
+    home: "M11.3 2.6a1 1 0 0 1 1.4 0l8.5 8.1a1 1 0 0 1-.7 1.7H19v7.6a1 1 0 0 1-1 1h-3.5a.5.5 0 0 1-.5-.5V15a2 2 0 0 0-4 0v5.5a.5.5 0 0 1-.5.5H6a1 1 0 0 1-1-1v-7.6H3.5a1 1 0 0 1-.7-1.7z",
+    leaders: "M3.5 13a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1zM9.5 4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v16.5a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1zM15.5 8.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1z",
+    redraft: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM6.5 7v2h2V7zm4 0v2h7V7zm-4 4v2h2v-2zm4 0v2h7v-2zm-4 4v2h2v-2zm4 0v2h7v-2z",
+    dynasty: "M6.5 2.5h11a1 1 0 0 1 1 1V5h2.5a1 1 0 0 1 1 1v1.5c0 2.4-1.7 4.4-4 4.9A6 6 0 0 1 13 16v2h2.5a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V19a1 1 0 0 1 1-1H11v-2a6 6 0 0 1-5-3.6C3.7 11.9 2 9.9 2 7.5V6a1 1 0 0 1 1-1h2.5V3.5a1 1 0 0 1 1-1zM5.5 7H4v.5c0 1.1.6 2 1.5 2.5zm13 0v3a3 3 0 0 0 1.5-2.5V7z",
+    prospects: "M11.5 3.2a1.2 1.2 0 0 1 1 0l10 4.6a.8.8 0 0 1 0 1.4L20 10.4v5.1a.9.9 0 0 1-1.8 0v-4.2l-5.7 2.6a1.2 1.2 0 0 1-1 0l-10-4.6a.8.8 0 0 1 0-1.4zM5.8 13.1l5.2 2.4a2.4 2.4 0 0 0 2 0l3.7-1.7v3.9c0 1.6-2.2 2.8-5.4 2.8s-5.5-1.2-5.5-2.8z",
+    settings: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" };
   const PO = { QB: 0, RB: 1, FB: 1, WR: 2, TE: 3 };
   function header() {
     const top = el("header", "top"), inn = el("div", "in"), nav = el("nav", "nav");
     nav.setAttribute("aria-label", "Pages");
-    const mk = (h, lab) => { const a = el("a", null, lab); a.href = h; a.dataset.page = h.slice(1); if (h === "#settings") a.title = "Stat glossary, appearance and how the pages work"; return a; };
-    /* the baseball header's shape (Sean, 12 Nov 2026): a few pages in one row and the research pages behind one menu (a phone's Menu lays them all out) */
-    const MORE = new Set(["archetypes", "teams", "roles", "trends", "proj", "preseason", "schedule", "backfields", "coaches"]);
-    const more = el("div", "navmore"), mb = el("button", "navmorebtn", "Research ▾"), dd = el("div", "navdd"); mb.type = "button"; mb.setAttribute("aria-haspopup", "true"); mb.setAttribute("aria-expanded", "false"); more.append(mb, dd);
-    for (const [h, lab] of PAGES) { if (MORE.has(h.slice(1))) dd.append(mk(h, lab)); else { if (h === "#settings") nav.append(more); nav.append(mk(h, lab)); } }
-    mb.addEventListener("click", (e) => { e.stopPropagation(); const on = !more.classList.contains("open"); more.classList.toggle("open", on); mb.setAttribute("aria-expanded", String(on)); });
-    document.addEventListener("click", () => { more.classList.remove("open"); mb.setAttribute("aria-expanded", "false"); });
-    window.addEventListener("hashchange", () => more.classList.remove("open"));
+    for (const [k, lab] of SECTIONS) { const a = el("a", null, lab); a.href = "#" + k; a.dataset.sec = k; nav.append(a); }
     const sr = el("div", "srch"), inp = el("input"); inp.type = "search"; inp.placeholder = "Find a player…"; inp.setAttribute("aria-label", "Find a player");
     const hits = el("div", "hits"); hits.hidden = true; sr.append(inp, hits);
     const ALL = Object.entries(IDX).map(([id, e]) => ({ id, e, k: norm(e.n), last: Math.max(...e.s) }));
@@ -435,21 +444,19 @@
       if (e.key === "Enter") (bs[cur] || bs[0]).click(); });
     document.addEventListener("click", (e) => { if (!sr.contains(e.target)) hits.hidden = true; });
     document.addEventListener("keydown", (e) => { if (e.key === "/" && !/^(input|textarea|select)$/i.test(e.target.tagName)) { e.preventDefault(); inp.focus(); } });   // "/" finds a player, as on the baseball site
-    const nt = el("button", "navtog", "☰ Menu"); nt.type = "button"; nt.setAttribute("aria-expanded", "false");
-    const setNav = (on) => { document.body.classList.toggle("navopen", on); nt.setAttribute("aria-expanded", String(on)); nt.textContent = on ? "✕ Close" : "☰ Menu"; };
-    nt.addEventListener("click", (e) => { e.stopPropagation(); setNav(!document.body.classList.contains("navopen")); });
-    window.addEventListener("hashchange", () => setNav(false));
-    document.addEventListener("click", (e) => { if (document.body.classList.contains("navopen") && !top.contains(e.target)) setNav(false); });
-    nav.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setNav(false)));
-    inn.append(nav, sr, nt); top.append(inn);
-    /* the phone's bottom bar (the baseball site's, 12 Nov 2026): the pages used most, one tap away; the Menu button still holds the rest */
-    { const pb = el("nav", "pbar"); pb.setAttribute("aria-label", "Main pages");
-      for (const [h, lab, ic] of [["#week", "This week", "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"], ["#leaders", "Leaders", "M4 20V10m6 10V4m6 16v-8m4 8H2"], ["#roles", "Role Watch", "M12 3l2.6 5.6 6 .7-4.4 4.1 1.2 6L12 16.5 6.6 19.4l1.2-6L3.4 9.3l6-.7z"], ["#dynasty", "Dynasty", "M6 4h12v4a6 6 0 0 1-12 0zM9 20h6M12 14v6"], ["#settings", "Settings", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM3 12h3m12 0h3M12 3v3m0 12v3"]]) {
-        const a = el("a"); a.href = h; a.dataset.page = h.slice(1);
-        a.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ic}"></path></svg><span>${lab}</span>`; pb.append(a); }
-      document.body.append(pb);
-      const lit = () => { const cur = (location.hash.replace(/^#/, "") || "week").split("/")[0]; pb.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.page === cur)); };
-      window.addEventListener("hashchange", lit); lit(); }
+    // a phone's top line, the baseball site's: the logo, the week the numbers are through, the search
+    const ph = el("div", "phtop"), mk = el("a", "phmark"), img = el("img"), thru = el("a", "phthru"), sb = el("button", "psbtn"), cancel = el("button", "pscancel", "Cancel");
+    mk.href = "#home"; mk.setAttribute("aria-label", "Home"); img.src = "icons/logo-fg.png?v=" + (window.FB_BUILD || ""); img.alt = ""; img.width = img.height = 40; mk.append(img); thru.href = "#home"; thru.hidden = true;
+    sb.type = cancel.type = "button"; sb.setAttribute("aria-label", "Search players"); sb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.75"></circle><path d="M15.5 15.5 21 21"></path></svg>';
+    ensure(CUR).then((D) => { const w = D.meta.through; thru.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M3.5 10h17M8 3v4M16 3v4"></path></svg>'; thru.append(w < 18 ? `Final thru Week ${w}` : `Final · ${CUR}`); thru.hidden = false; }).catch(() => {});
+    const seek = (on) => { document.body.classList.toggle("phsearch", on); if (on) inp.focus(); else { inp.value = ""; hits.hidden = true; inp.blur(); } };
+    sb.addEventListener("click", (e) => { e.stopPropagation(); seek(true); }); cancel.addEventListener("click", () => seek(false)); window.addEventListener("hashchange", () => seek(false));
+    ph.append(mk, thru, sb); inn.append(nav, sr, cancel); top.append(ph, inn);
+    const pb = el("nav", "pbar"); pb.setAttribute("aria-label", "Main pages");
+    for (const [k, lab] of SECTIONS) { const a = el("a"); a.href = "#" + k; a.dataset.sec = k; a.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICONS[k]}"></path></svg><span>${lab}</span>`; pb.append(a); }
+    document.body.append(pb);
+    // a tap on the page that's already open (a player over it, or scrolled down it) closes the player and starts it at its top
+    for (const a of [...nav.children, ...pb.children, mk]) a.addEventListener("click", () => { if (a.getAttribute("href") === (location.hash || "#home")) { closeXPop(); window.scrollTo(0, 0); const b = $("#bscroll"); if (b) b.scrollTop = 0; } });
     return top;
   }
   // the last five players opened, newest first (the header search lists them when tapped empty); per device
@@ -510,12 +517,12 @@
     return (POP.el = p);
   }
   // what Escape puts back: the page's own filter keys (a missing one is kept as null so the snapshot round-trips through JSON) and the tables' dress
-  const filterSnap = () => ({ s: Object.fromEntries((POP.spec ? POP.spec.keys : []).map((k) => [k, S[k] === undefined ? null : S[k]])), tables: window.FB_TABLES ? window.FB_TABLES.get() : null });
+  const filterSnap = () => ({ s: Object.fromEntries((POP.spec ? POP.spec.keys : []).map((k) => [k, S[k] === undefined ? null : S[k]])) });
   const popTab = (spec) => { const t = (S.popTab || {})[spec.page]; return spec.tabs.some(([k]) => k === t) ? t : spec.tabs[0][0]; };
   function openPanel(tab) { POP.snap = JSON.stringify(filterSnap()); POP.open = tab; S.popTab = Object.assign({}, S.popTab, { [POP.spec.page]: tab }); save(); route(); }
   function closePanel(cancel) {
     popEl().hidden = true; ddClose();
-    if (cancel && POP.snap) { const s = JSON.parse(POP.snap); for (const k in s.s) { if (s.s[k] == null) delete S[k]; else S[k] = s.s[k]; } if (window.FB_TABLES && s.tables !== window.FB_TABLES.get()) window.FB_TABLES.set(s.tables); }
+    if (cancel && POP.snap) { const s = JSON.parse(POP.snap); for (const k in s.s) { if (s.s[k] == null) delete S[k]; else S[k] = s.s[k]; } }
     POP.open = null; POP.snap = null; save(); route();
   }
   // a tap outside applies and closes (one inside the dropdown or on the button row doesn't count, nor one whose target a redraw just removed)
@@ -527,7 +534,7 @@
     const pop = POP.el; if (!pop || pop.hidden) return;
     const btn = $(".tbtns [data-panel]"); if (!btn) return;
     const r = btn.getBoundingClientRect(), mob = isMobile();
-    pop.style.maxHeight = Math.max(220, innerHeight - r.bottom - 16) + "px";   // never taller than the room under the button
+    pop.style.maxHeight = Math.max(220, innerHeight - r.bottom - 16 - (mob && $(".pbar") ? $(".pbar").offsetHeight : 0)) + "px";   // never taller than the room under the button
     pop.style.top = Math.round(r.bottom + 6) + "px"; pop.style.setProperty("--pop-top", Math.round(r.bottom + 6) + "px");
     if (mob) { pop.style.left = "8px"; pop.style.right = "8px"; pop.style.width = "auto"; return; }   // a phone: spans the screen 8px in
     pop.style.right = "auto"; pop.style.width = ""; pop.style.left = "0px";
@@ -555,26 +562,30 @@
   // the count beside it), the title over the red rule with the sort beside it and a "More about these numbers" link that folds the page's
   // notes under the title (the baseball Movers' pattern; the table keeps the room), and the framed box, the one thing on the page that
   // scrolls (body.lst sizes main to the screen). Nothing sits under the table.
-  const LIST_PAGES = new Set(["leaders", "teams", "roles", "trends", "proj", "preseason", "schedule", "backfields", "coaches", "dynasty"]);
+  const LIST_PAGES = new Set(["leaders", "teams", "roles", "trends", "proj", "preseason", "schedule", "backfields", "coaches", "classes", "redraft", "dynasty", "prospects"]);
   const ABOUT = {};   // the pages whose folded note is open this visit
+  // the list at the left of a section's bar: its pages
+  function pagePick() {
+    const page = document.body.dataset.page, sec = SECTIONS.find((g) => g[0] === sectionOf(page)); if (!sec || sec[2].length < 2) return null;
+    const cur = sec[2].find((q) => q[0] === page), b = el("button", "sbview pgname", (cur ? cur[1] : sec[1]) + " ▾"); b.type = "button"; b.setAttribute("aria-haspopup", "listbox");
+    b.addEventListener("click", (e) => { e.stopPropagation(); ddOpenOn(b, sec[2], page, (v) => { location.hash = "#" + v; }); });
+    return b;
+  }
+  const secBar = () => { const bar = el("div", "sbviews lbviews"), b = pagePick(); if (b) bar.append(b); return bar; };
   function filtersBtn(label, extra) {
-    const tb = el("div", "tbtns");
-    const fb = el("button", "btn btn-quiet tbtn" + (POP.open ? " open" : "") + (extra ? " on" : ""), `${label}${extra ? ` (${extra})` : ""}`);
-    fb.type = "button"; fb.dataset.panel = "grp"; fb.setAttribute("aria-haspopup", "true"); fb.setAttribute("aria-expanded", String(!!POP.open));
-    fb.addEventListener("click", (e) => { e.stopPropagation(); if (POP.open) closePanel(false); else openPanel(popTab(POP.spec)); });
-    /* the baseball's Leaders bar: a page picker, then the page's own button, in one joined control */
-    const bar = el("div", "sbviews lbviews"), pk = el("div", "pgpick"), pb = el("button", "pgname", (PAGE_TITLE[document.body.dataset.page] || "Leaders") + " ▾"); pb.type = "button"; pb.setAttribute("aria-haspopup", "true");
-    const menu = el("div", "pgmenu"); menu.hidden = true;
-    for (const [h, lab] of PAGES) if (h !== "#settings") { const a = el("a", null, lab); a.href = h; if (h.slice(1) === document.body.dataset.page) a.className = "on"; menu.append(a); }
-    pb.addEventListener("click", (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; }); document.addEventListener("click", () => { menu.hidden = true; });
-    pk.append(pb, menu); fb.className = "sbview" + (POP.open ? " on" : "") + (extra ? " set" : ""); bar.append(pk, fb); tb.append(bar); return tb;
+    const tb = el("div", "tbtns"), bar = secBar(); bar.dataset.panel = "grp"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", label);
+    for (const [tk, lab] of POP.spec.tabs) {
+      const b = el("button", "sbview" + (POP.open === tk ? " on" : ""), lab); b.type = "button"; b.setAttribute("aria-expanded", String(POP.open === tk));
+      b.addEventListener("click", (e) => { e.stopPropagation(); if (POP.open === tk) closePanel(false); else openPanel(tk); }); bar.append(b);
+    }
+    tb.append(bar); return tb;
   }
   const count = (long, short) => el("span", "count pcount", isMobile() ? short : long);
   // the frame: the control row (ctl: nodes), the title row and, when there is one, the folded note (a string, or nodes — a note and a findings box)
   function listFrame(main, { page, ctl, title, sub, about }) {
     const board = el("section"); board.id = "board";
-    const row = el("div", "ctlrow"); row.id = "pagertop"; row.append(...ctl);
-    const tt = el("div", "lbtitle"); tt.id = "lbtitle"; tt.append(el("h2", null, title), el("span", null, sub));
+    const row = el("div", "ctlrow"); row.id = "pagertop"; row.append(ctl[0]);
+    const tt = el("div", "lbtitle"); tt.id = "lbtitle"; tt.append(el("h2", "sr", title), ...ctl.slice(1), el("span", "lbby", sub));
     board.append(row, tt);
     if (about) {
       const more = el("button", "linkbtn fxmore", isMobile() ? "About" : "More about these numbers"), note = el("div", "fxnote");
@@ -604,7 +615,7 @@
     names.forEach((a, i) => { const s = a.textContent; if (fits(s, base, 0, rooms[i])) return; a.style.fontSize = "13px"; a.style.letterSpacing = "-0.02em"; if (!fits(s, 13, -0.02, rooms[i])) a.style.fontSize = "11.5px"; });
   }
   const freeze = (t) => requestAnimationFrame(() => { fitNames(t); const first = t.querySelector("tbody td.fz"); if (first) t.style.setProperty("--fzw", first.offsetWidth + "px"); });   // the second frozen column sits after the first's measured width
-  // a percentile among a list (ties at half; the baseball's insertPct), for a page that colours a column by its own rows
+  // a percentile among a list (ties at half; the baseball's insertPct), for a page that colors a column by its own rows
   const ranker = (arr, hib = true) => { const s = arr.filter((x) => x != null && isFinite(x)).sort((a, b) => a - b); return (v) => { if (v == null || !isFinite(v) || s.length < 2) return null; let lo = 0, eq = 0; for (const x of s) { if (x < v) lo++; else if (x === v) eq++; } const p = 100 * (lo + 1 + eq / 2) / (s.length + 1); return hib ? p : 100 - p; }; };
   // the dropdown's body: the page's tabs across the top, the tab the page draws (h = the helpers every tab uses), the Table format tab shared
   function popBody() {
@@ -624,23 +635,17 @@
       clear: (fn) => { const b = el("button", "linkbtn popclear", "Clear"); b.type = "button"; b.addEventListener("click", fn); foot.append(b); },
       footRow: (...btns) => { const r = el("div", "row"); r.append(...btns); foot.append(r); },
     };
-    if (POP.open === "table" && !spec.ownTable) {   // the Tables tab every list page shares: the tables' dress (Leaders has its own Table format tab)
-      const s = h.sec("Tables"), T = window.FB_TABLES;
-      if (T) s.append(h.seg([["bref", "Baseball-Reference"], ["classic", "Classic"]], T.get(), (v) => { T.set(v); route(); }));
-      h.note(s, "Baseball-Reference: 12px type in 23px rows. Classic: 13px type in roomier rows, the column names the size of the numbers. The same switch as Settings ▸ Appearance ▸ Tables; kept on this device.");
-      if (T && T.own()) h.clear(() => { T.clear(); route(); });
-    } else spec.draw(POP.open, h);
+    spec.draw(POP.open, h);
     body.append(tabs, w); if (foot.children.length) body.append(foot);
     if (POP.focus) { const f = body.querySelector(POP.focus); POP.focus = null; if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) { /* not a text box */ } } }   // a search box keeps the cursor through the redraw its typing causes
   }
-  const TABLE_TAB = ["table", "Tables"];
   const seasonPill = (y, pick, opts) => pillSelect(String(y), (opts || [...SEASONS].reverse()).map((v) => [v, String(v)]), y, pick, "Season");
 
   // ---------- Leaders ----------
   // the baseball Leaderboard's dress (23 Oct 2026): one Filters button with the count beside it, the title over the red rule, the table in the
   // framed box with the column names pinned at its top and the page bar at its foot — only the box scrolls — and the note under it. The
   // headline column (xFP/G, a quarterback's FP/G: the default sort, the baseball's xwOBA) sits right after Tm — right after the name on a
-  // phone, where Tm goes last — coloured by its percentile; the other columns are whatever Filters ▸ Stats ticks (S.lbCols[pos]: an ordered
+  // phone, where Tm goes last — colored by its percentile; the other columns are whatever Filters ▸ Stats ticks (S.lbCols[pos]: an ordered
   // list of keys, or nothing for every group in its own order), in the order Table format gives them (S.lbBrk[pos] = the keys with a dividing
   // line after). A name, or its row, opens his page as a popup over the list.
   const POS_WORD = { WR: "Receiver", TE: "Tight end", RB: "Running back", QB: "Quarterback" };
@@ -699,7 +704,7 @@
     const tm = { h: "Tm", cell: (p) => td(p.tms && p.tms.length > 1 ? p.tms.join("/") : p.tm, "c"), foot: () => td("") };
     const stat = (kk) => ({ h: METRIC[kk].h, cls: "stat", t: (METRIC[kk].t || METRIC[kk].h) + (METRIC[kk].hib === 0 ? " — lower is better" : ""), onSort: sortBy(kk), lit: kk === k, key: kk,
       cell: (p, m) => { const v = m[kk], pv = pctOf(y, pos, kk, v), c = td(T.numbers === "pct" && pv != null ? String(Math.round(pv)) : fmtM(kk, v), "stat");
-        if (kk === k ? T.sortHl : T.heat) paint(c, pv);   // Look: the sorted column coloured (Highlight the sorted stat), or every column (Heat map)
+        if (kk === k ? T.sortHl : T.heat) paint(c, pv);   // Look: the sorted column colored (Highlight the sorted stat), or every column (Heat map)
         if (best[kk] != null && v === best[kk] && qualifies(p, meta)) { c.classList.add("mlblead"); c.title = `Best among the qualified ${pos}s`; }
         return c; },
       foot: () => td(T.numbers === "pct" ? "50" : fmtM(kk, avg(kk)), "stat") });
@@ -720,13 +725,13 @@
     sel.addEventListener("change", () => { S.lbSize = +sel.value; S.lbPage = 1; save(); route(); });
     ps.append(el("span", null, "Per page"), sel); bar.append(ps); box.append(bar);
     board.append(box);
-    main.append(el("p", "note lbnote", `Everyone over the minimum, a page at a time (the page numbers and Per page are under the table). ${METRIC[head].h} leads the columns and the sorted column is coloured by its percentile among the season's qualified ${pos}s (${minText(pos, meta)}); tap a column name to sort, a name for his page. xFP prices each target and carry by what a play like it scores on average in PPR, fitted on the other seasons. ` + (meta.estRoutes ? "Routes this season are estimated from snap share × team dropbacks until nflverse publishes participation." : "Routes are dropbacks he was on the field for.")));
+    main.append(el("p", "note lbnote", `Everyone over the minimum, a page at a time (the page numbers and Per page are under the table). ${METRIC[head].h} leads the columns and the sorted column is colored by its percentile among the season's qualified ${pos}s (${minText(pos, meta)}); tap a column name to sort, a name for his page. xFP prices each target and carry by what a play like it scores on average in PPR, fitted on the other seasons. ` + (meta.estRoutes ? "Routes this season are estimated from snap share × team dropbacks until nflverse publishes participation." : "Routes are dropbacks he was on the field for.")));
     keepBox(box); freeze(t);
     if (POP.open) { popBody(); placePop(); }
   }
   // the dropdown's tabs: Position (a name search, then the four positions as tick labels with each one's count), Season (the year pill and who's
   // listed), Stats (the column sets as buttons, Sort by, a tick per column, Done · Cancel · Reset), Table format (the column order with ↑ ↓,
-  // Gap after and ×, then Look: the heat map, the sorted column's colour, values or percentiles, the tables' dress)
+  // Gap after and ×, then Look: the heat map, the sorted column's color, values or percentiles, the tables' dress)
   function lbDraw(tab, h, y, pos, meta) {
     const D = window.FB[y], head = headKey(pos), all = lbAllKeys(pos), cur = lbKeys(pos), k = S.sort;
     if (tab === "position") {
@@ -791,11 +796,10 @@
       });
       s.append(list);
       const lk = h.sec("Look");
-      lk.append(h.toggle("Heat map", "colour every number by its percentile among the qualifiers (off = only the sorted column, like Savant)", T.heat, (v) => { T.heat = v; apply(); }),
-                h.toggle("Highlight the sorted stat", "colour the column the table is sorted by", T.sortHl, (v) => { T.sortHl = v; apply(); }));
+      lk.append(h.toggle("Heat map", "color every number by its percentile among the qualifiers (off = only the sorted column, like Savant)", T.heat, (v) => { T.heat = v; apply(); }),
+                h.toggle("Highlight the sorted stat", "color the column the table is sorted by", T.sortHl, (v) => { T.sortHl = v; apply(); }));
       lk.append(h.row(h.lbl("Numbers"), h.seg([["values", "Values"], ["pct", "Percentiles"]], T.numbers, (v) => { T.numbers = v; apply(); })));
-      const TB = window.FB_TABLES; if (TB) { lk.append(h.row(h.lbl("Tables"), h.seg([["bref", "Baseball-Reference"], ["classic", "Classic"]], TB.get(), (v) => { TB.set(v); route(); }))); h.note(lk, "Baseball-Reference: 12px type in 23px rows. Classic: 13px type in roomier rows. The same switch as Settings ▸ Appearance ▸ Tables; kept on this device."); }
-      h.footRow(h.btn("Done", () => closePanel(false)), h.btn("Reset to defaults", () => { S.tbl = null; const b = Object.assign({}, S.lbBrk); delete b[pos]; S.lbBrk = b; const c = Object.assign({}, S.lbCols); delete c[pos]; S.lbCols = c; if (TB) TB.clear(); save(); route(); }, true));
+      h.footRow(h.btn("Done", () => closePanel(false)), h.btn("Reset to defaults", () => { S.tbl = null; const b = Object.assign({}, S.lbBrk); delete b[pos]; S.lbBrk = b; const c = Object.assign({}, S.lbCols); delete c[pos]; S.lbCols = c; save(); route(); }, true));
     }
   }
 
@@ -830,10 +834,10 @@
   // The baseball page, piece for piece, from the top: a bar that sticks under the site header (the round headshot, his name, the bio line
   // in words with a dot before each item, the season as a boxy white "2026 ▾" button at the right — the football page has no filters,
   // so no Filters ▾), the band holding only the Summary (the season shown and his career, FP/G and xFP/G as pills in their percentile
-  // colour), the Bio box, the season-by-season table with its view switch, the centred "2026 WR Percentiles" title (the year a picker),
+  // color), the Bio box, the season-by-season table with its view switch, the centred "2026 WR Percentiles" title (the year a picker),
   // Savant's charts drawn by the baseball's own pctSvg, the skills note, and the tab strip over a white box. bleedBar() runs the bar out
   // to the screen's edges, stickSync() shows its red rule once the band has scrolled under it, and footSync() paints a phone's html canvas
-  // the colour of the end it is bouncing at.
+  // the color of the end it is bouncing at.
   const TEAM_FULL = { ARI: "Arizona Cardinals", ATL: "Atlanta Falcons", BAL: "Baltimore Ravens", BUF: "Buffalo Bills", CAR: "Carolina Panthers", CHI: "Chicago Bears", CIN: "Cincinnati Bengals",
     CLE: "Cleveland Browns", DAL: "Dallas Cowboys", DEN: "Denver Broncos", DET: "Detroit Lions", GB: "Green Bay Packers", HOU: "Houston Texans", IND: "Indianapolis Colts", JAX: "Jacksonville Jaguars",
     KC: "Kansas City Chiefs", LA: "Los Angeles Rams", LAC: "Los Angeles Chargers", LV: "Las Vegas Raiders", MIA: "Miami Dolphins", MIN: "Minnesota Vikings", NE: "New England Patriots",
@@ -847,14 +851,14 @@
   // scroller, the sticky bar at its top with a × in a strip above the name — so the list is exactly where it was when the popup closes:
   // nothing redraws it. ×, the backdrop, Escape or any hash change close it (a team link or the header search go to a page). A season or a
   // tab picked inside redraws the popup in place (repaint). Every other page goes to his page as before.
-  const XPOP_PAGES = new Set(["leaders", "roles", "trends", "proj", "preseason", "dynasty", "backfields"]);
+  const XPOP_PAGES = new Set(["home", "leaders", "roles", "trends", "proj", "preseason", "classes", "backfields", "redraft", "dynasty", "prospects", "week", "league", "archetypes"]);
   let XP = null;   // { id } while a popup is up
   const pageHost = () => (XP ? $("#xboard") : $("main"));   // where the player page was last drawn
   function openPlayer(id, ev) {
-    noteRecent(id);
+    if (IDX[id]) noteRecent(id);
     if (!XPOP_PAGES.has(document.body.dataset.page) || (ev && (ev.metaKey || ev.ctrlKey || ev.shiftKey))) { if (!(ev && ev.target.closest("a"))) location.hash = "#player/" + id; return; }   // a page without the popup: the link itself navigates (a row sets the hash); a modifier key opens a tab
     if (ev) ev.preventDefault();
-    ddClose(); XP = { id }; drawPop(true);
+    ddClose(); XP = { id }; S.ptab = "stats"; S.ptabx = 0; drawPop(true);
   }
   function drawPop(fresh) {
     let bg = $(".xpopbg"), xb = $("#xboard");
@@ -870,10 +874,11 @@
   const repaint = () => (XP ? drawPop(false) : route());   // a season or a tab picked on his page: the popup in place, else the page
 
   async function player(main, id) {
-    const e = IDX[id]; if (!e) { main.textContent = ""; main.append(el("p", "load", "No player with that id.")); return; }
+    const e = IDX[id]; if (!e) return prospect(main, id);
+    if (!e) { main.textContent = ""; main.append(el("p", "load", "No player with that id.")); return; }
     const seasons = [...e.s].sort((a, b) => a - b);
     const y = S.pseason && S.pseason[id] && seasons.includes(S.pseason[id]) ? S.pseason[id] : seasons[seasons.length - 1];
-    const [D, , Dp] = await Promise.all([ensure(y), loadScript("data/career.js").catch(() => null), seasons.includes(y - 1) ? ensure(y - 1).catch(() => null) : null]), p = D.players.find((q) => q.id === id);
+    const [D, , Dp] = await Promise.all([ensure(y), loadScript("data/career.js").catch(() => null), seasons.includes(y - 1) ? ensure(y - 1).catch(() => null) : null, loadScript("data/values.js").catch(() => null), (e.rk || 0) >= 2013 || e.dr ? loadScript("data/prospects.js").catch(() => null) : null]), p = D.players.find((q) => q.id === id);
     if (!p) { main.textContent = ""; main.style.minHeight = ""; main.append(el("p", "load", "No line for that season.")); return; }
     const pos = posGroup(p.pos), m = M(p), meta = D.meta, p1 = Dp && Dp.players.find((q) => q.id === id), m1 = p1 ? M(p1) : null;   // last season's line, for the bars' tap note
     const yearOpts = [...seasons].reverse().map((s) => [s, String(s)]);
@@ -884,7 +889,13 @@
     main.append(bar);
     // the band under the bar: the blue plate with the Summary alone (the bio rides in the bar), the 3px stripe and its 2px shadow under it
     const top = el("div", "cardtop phead pagehead"), plate = el("div", "mplate pbio pbone"); plate.append(summaryBlock(id, p, y, pos)); top.append(plate);
-    main.append(top, bioBox(e, p, y), seasonBlock(id, y, pos));
+    main.append(top);
+    const tab = playerTabs(main, p, y, pos, id);
+    if (tab !== "stats") { const body = el("div", "btabbody"); main.append(body);
+      if (tab === "bio") body.append(bioBox(e, p, y)); else if (tab === "log") gameLog(body, p, meta); else if (tab === "col") collegeTab(body, prospectOf(id));
+      else if (tab === "use") { body.textContent = "Loading…"; loadScript("data/env.js").catch(() => {}).then(() => { body.textContent = ""; usageTab(body, p, y, pos); }); } else if (tab === "neut") neutralTab(body, p, y, pos); else buildUp(body, p, y, pos);
+      main.style.minHeight = ""; requestAnimationFrame(() => { bleedBar(); stickSync(); footSync(); }); return; }
+    const pair = el("div", "biorow"); if (!isMobile()) pair.append(bioBox(e, p, y)); pair.append(useBox(p, y, pos, meta, id)); main.append(pair, seasonBlock(id, y, pos));
     // "2026 ▾ WR Percentiles", centred: the year is where the season is picked, over four light-blue dots (a plain word with one season)
     const pt = el("h3", "pcthd"), yw = el("span", "dd tsel"), yb = el("button", "tsl", String(y)); yb.type = "button"; yb.setAttribute("aria-label", "Season: " + y); yw.append(yb);
     if (yearOpts.length < 2) { yw.classList.add("solo"); yb.disabled = true; }
@@ -911,7 +922,6 @@
     });
     pg.append(cols); main.append(pg);
     if (SKILL_NOTE[pos]) main.append(el("p", "note", SKILL_NOTE[pos] + (m.nyoe == null && (pos === "WR" || pos === "TE") ? " Next Gen Stats carries no season row for him (under its target minimum)." : "")));
-    main.append(renderBelow(p, y, pos, meta));
     main.style.minHeight = "";   // route() held the page's height through the redraw
     requestAnimationFrame(() => { bleedBar(); stickSync(); footSync(); });
   }
@@ -966,7 +976,7 @@
     const host = pageHost(), bar = host && host.querySelector(".pgbar"), band = host && host.querySelector(".pagehead"); if (!bar || !band) return;
     bar.classList.toggle("stuck", band.getBoundingClientRect().bottom <= bar.getBoundingClientRect().bottom + 2);
   }
-  // what a phone shows past the page's ends as it bounces (the html canvas) follows the end you're at: the band's colour at the top, where it
+  // what a phone shows past the page's ends as it bounces (the html canvas) follows the end you're at: the band's color at the top, where it
   // meets the header, and the page's white past the foot — the lower half of a player page sets pgfoot
   function footSync() {
     const r = document.documentElement, max = r.scrollHeight - innerHeight;
@@ -987,7 +997,7 @@
     const keys = groups.flat(); box.style.setProperty("--n", keys.length);
     const sep = (k) => groups.some((g) => g[0] === k && g !== groups[0]);
     const head = el("div", "pbsrow pbshead"); head.append(el("span", "pbsl", "Summary"));
-    for (const k of keys) { const c = el("span", "pbsh" + (narrow.has(k) ? " pbx" : "") + (sep(k) ? " sep" : ""), k); head.append(c); }
+    for (const k of keys) { const c = el("span", "pbsh" + (narrow.has(k) ? " pbx" : "") + (sep(k) ? " sep" : ""), isMobile() ? { "Rush Yds": "Rush", "Pass Yds": "Pass", "FPOE/G": "FPOE" }[k] || k : k); head.append(c); }
     box.append(head);
     const lineOf = (r) => {
       const g = Math.max(r.g || 0, 1), xfp = (r.xr || 0) + (r.xu || 0) + (QB ? passX(r) : 0), fpg = (r.fp || 0) / g, xfpg = xfp / g;
@@ -1037,7 +1047,7 @@
   // from each side. Each section is a bold name on a 2px rule 34 down; a row every 23, the bar 85 in from the labels and as wide as what's
   // left after the labels (40 + 85) and the values, running from 10 (0th) to its full width (100th) over a 5-tall line; a 10-radius circle
   // with a 2.5px ring centred on the bar's end; the ticks, dashed rules and the Poor / Average / Great row are drawn but hidden by the
-  // stylesheet (the warm pass's look). The colours are heat()'s — Savant's scale in Lab — the bubble a fifth darker than the fill
+  // stylesheet (the warm pass's look). The colors are heat()'s — Savant's scale in Lab — the bubble a fifth darker than the fill
   const SVG_NS = "http://www.w3.org/2000/svg";
   let pctROs = [];                                   // one per chart on the page; let go of at each redraw
   // a chart isn't on the page yet when it's first drawn, so it starts at the size its column had last time: drawn at a guess and resized a
@@ -1084,7 +1094,7 @@
   }
   function pctSvg(groups, W, scale = true) {
     const mk = (t, at, txt) => { const n = document.createElementNS(SVG_NS, t); for (const k in at) n.setAttribute(k, at[k]); if (txt != null) n.textContent = txt; return n; };
-    const r6 = W - 40, VW = W < 420 ? 41 : 45, bar = r6 - 40 - 85 - VW;
+    const r6 = W - 40, VW = (W < 420 ? 41 : 45) + (groups.some((g) => g.rows.some((r) => String(r.value || "").length > 4)) ? 8 : 0), bar = r6 - 40 - 85 - VW;
     // the rows' block (the label column through the value) sits 40 in from each side of the section rule; a label wider than its 80 column
     // keeps the room it needs. Section names and rules stay put
     const IND = Math.max(20, pctLabelW(groups) - 80 + 4);
@@ -1138,40 +1148,43 @@
     return svg;
   }
 
-  // ---------- the strip under the bars and the open tab's box (the baseball's .pbelow2) ----------
-  // the tabs are band-filled buttons 14px apart, the picked one filled the deep ink (white in dark mode); tapping the picked one closes it;
-  // the open tab's content sits in the white 860px box under the strip. The strip keeps its place on the screen across the redraw (anchorTabs)
-  let tabY0 = null;
-  function renderBelow(p, y, pos, meta) {
-    const sec = el("section", "pbelow2"), bar = el("div", "btabs"); bar.setAttribute("role", "tablist");
-    const TABS = [["build", "xFP build-up"]]; if (pos !== "QB" && neutralOf(p)) TABS.push(["neut", "Neutral FP/G"]); TABS.push(["log", "Game log"]); if (pos !== "QB") TABS.push(["use", "Usage trend"]); if (pos === "RB" && p.tm) TABS.push(["bf", "Backfield"]);
-    const pick = TABS.some((t) => t[0] === S.ptab) ? S.ptab : null;   // the strip opens closed (the baseball's); a tab stays picked across pages until it's tapped again
-    for (const [k, lab] of TABS) {
+  // ---------- the tabs under his header (the baseball's playerTabs) ----------
+  // Stats opens first from anywhere. A computer has Bio beside Usage on Stats, a phone has it as the last tab
+  function playerTabs(main, p, y, pos, id) {
+    const bar = el("div", "btabs"); bar.setAttribute("role", "tablist");
+    const T = [["stats", "Stats"], ["build", "xFP build-up"]]; if (pos !== "QB" && neutralOf(p)) T.push(["neut", "Neutral FP/G"]); T.push(["log", "Game log"]); if (pos !== "QB") T.push(["use", "Usage trend"]);
+    if (pos === "RB" && p.tm) T.push(["bf", "Backfield"]); if (prospectOf(id)) T.push(["col", "College"]); if (isMobile()) T.push(["bio", "Bio"]);
+    const pick = T.some((t) => t[0] === S.ptab) ? S.ptab : "stats";
+    for (const [k, lab] of T) {
       const b = el("button", "btab" + (k === pick ? " on" : ""), lab); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(k === pick));
-      b.addEventListener("click", () => { if (k === "bf") { location.hash = `#team/${p.tm}/${y}`; return; } tabY0 = bar.getBoundingClientRect().top; S.ptab = k === pick ? "none" : k; save(); repaint(); });
-      bar.append(b);
+      b.addEventListener("click", () => { if (k === "bf") { location.hash = `#team/${p.tm}/${y}`; return; } if (k === pick) return; S.ptab = k; S.ptabx = bar.scrollLeft; save(); repaint(); }); bar.append(b);
     }
-    sec.append(bar);
-    if (pick) { const body = el("div", "btabbody"); if (pick === "log") gameLog(body, p, meta); else if (pick === "use") { body.textContent = "Loading…"; loadScript("data/env.js").catch(() => {}).then(() => { body.textContent = ""; usageTab(body, p, y, pos); }); } else if (pick === "neut") neutralTab(body, p, y, pos); else buildUp(body, p, y, pos); sec.append(body); }
-    requestAnimationFrame(() => {
-      // a phone's strip slides sideways with a fade at its right edge unless every tab fits, when it is centred like a desktop's
-      const fits = [...bar.children].reduce((w, b) => w + b.offsetWidth, 0) + 14 * (bar.children.length - 1) + 24 <= bar.clientWidth;
-      bar.classList.toggle("fits", fits); const on = bar.querySelector(".btab.on"); if (!fits && on) bar.scrollLeft = Math.max(0, on.offsetLeft - 12);
-      if (tabY0 == null) return;
-      const d = bar.getBoundingClientRect().top - tabY0; tabY0 = null; if (Math.abs(d) < 1) return;
-      const sc = XP ? $("#xboard") : null;   // the scroller the strip lives in: the popup, else the page
-      const max = sc ? sc.scrollHeight - sc.clientHeight : document.documentElement.scrollHeight - innerHeight, want = (sc ? sc.scrollTop : window.scrollY) + d;
-      if (pick && want > max) sec.style.minHeight = Math.ceil(sec.offsetHeight + want - max) + "px";   // room under the strip so it holds still; closing a tab keeps none
-      const v = Math.max(0, pick ? want : Math.min(want, max)); if (sc) sc.scrollTop = v; else window.scrollTo(0, v);
-    });
-    return sec;
+    main.append(bar);
+    // the row keeps where it was slid to, with the open tab on screen
+    bar.scrollLeft = S.ptabx || 0; const on = bar.querySelector(".on"); if (on && (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth - 30)) bar.scrollLeft = on.offsetLeft - 40;
+    const fade = () => { bar.classList.toggle("fl", bar.scrollLeft > 4); bar.classList.toggle("fr", bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4); }; bar.addEventListener("scroll", fade, { passive: true }); requestAnimationFrame(fade);
+    return pick;
+  }
+  // his share of the work, what he trades for and his last games (the baseball's Playing time box)
+  function useBox(p, y, pos, meta, id) {
+    const box = el("section", "pbinfo usebox"); box.append(el("div", "pbinfohd", `Usage · ${y}`));
+    const g = Math.max(p.g || 0, 1), sh = (a, b) => (b ? Math.round(100 * (a || 0) / b) + "%" : "–"), gr = el("div", "plgrid");
+    const cells = pos === "QB" ? [["Games", String(p.g || 0), ""], ["Pass att / G", num((p.att || 0) / g), String(p.att || 0)], ["Carries / G", num((p.car || 0) / g), String(p.car || 0)], ["Pass TD", String(p.ptd || 0), `${p.int_ || 0} INT`], ["Rush TD", String(p.rutd || 0), ""]]
+      : [["Snaps", p.snpct == null ? "–" : Math.round(p.snpct) + "%", `${p.g || 0} G`], ["Routes", sh(p.rts, p.tmdb), `${num((p.rts || 0) / g, 0)} / G`], ["Targets", sh(p.tgt, p.tmt), `${num((p.tgt || 0) / g)} / G`], ["Carries", sh(p.car, p.tmc), `${num((p.car || 0) / g)} / G`], ["xFP / G", num(((p.xr || 0) + (p.xu || 0)) / g), `${num((p.fp || 0) / g)} FP`]];
+    for (const [a, b, c] of cells) { const d = el("div"); d.append(el("span", null, a), el("b", null, b), el("small", null, c)); gr.append(d); } box.append(gr);
+    const V = window.FB_VALUES;
+    if (V && y === CUR) { const q = vqb(), ln = el("div", "plline"); ln.append(el("span", null, "Trade value"));
+      for (const [lab, k, h] of [["Dynasty", "dyn", "#dynasty"], ["Redraft", "red", "#redraft"]]) { const L = V[k + q], i = L.findIndex((x) => x.id === id), a = el("a"); a.href = h; if (i < 0) a.append(lab + " –"); else a.append(lab + " ", el("b", null, L[i].v.toLocaleString("en-US")), el("small", null, ` ${L[i].p}${L.slice(0, i + 1).filter((x) => x.p === L[i].p).length}`)); ln.append(a); } box.append(ln); }
+    const F = meta.wfields, fx = F.indexOf("fp"), wx = F.indexOf("wk"), last = (p.w || []).slice(-10);
+    if (last.length) { const ln = el("div", "plline lastg"); ln.append(el("span", null, `Last ${last.length} FP`)); for (const r of last) { const b = el("b", null, String(Math.round(r[fx]))); b.title = `Week ${r[wx]}: ${num(r[fx])}`; ln.append(b); } box.append(ln); }
+    return box;
   }
 
   // a card in the box (the baseball's .brbox): the name in the title type with a grey subline over a hairline, the table under it
   const card = (name, sub, cls) => { const c = el("div", "brbox" + (cls ? " " + cls : "")), hd = el("div", "rollhd"); hd.append(el("span", "rollname", name)); if (sub) hd.append(el("span", "rollsub", sub)); c.append(hd); return c; };
   function buildUp(host, p, y, pos) {
     const P = pool(y, pos), L = P.L, ref = P.ref, g = Math.max(p.g, 1), m = M(p), G = (q) => Math.max(q.g || 0, 1);
-    const rk = (f) => ranker(ref.map(f))(f(p));   // his place among the qualifiers on a step's own number (His is coloured by it)
+    const rk = (f) => ranker(ref.map(f))(f(p));   // his place among the qualifiers on a step's own number (His is colored by it)
     const rows = []; let run;
     const step = (lab, his, lg, next, t, f) => { rows.push({ lab, his, lg, d: next - run, run: next, t, pct: f ? rk(f) : null }); run = next; };
     if (pos === "WR" || pos === "TE") {
@@ -1227,7 +1240,7 @@
     }
     t.addRow([td("FP / game", "l fz"), td(""), td(""), td(sgn(m.fpg - rows[0].run)), td(num(m.fpg))], "tot first");
     t.box.classList.add("kbox");   // the word hangs past the box; the card slides when the two don't fit
-    left.append(t.box, el("p", "note", `Each step swaps the qualified ${pos}s' average for his; His is coloured by where he stands among them. The yellow cell is his expected points per game (${num(xfpg)}): his usage priced play by play. Below it, touchdown luck and the rest of the gap to what he scored.`));
+    left.append(t.box, el("p", "note", `Each step swaps the qualified ${pos}s' average for his; His is colored by where he stands among them. The yellow cell is his expected points per game (${num(xfpg)}): his usage priced play by play. Below it, touchdown luck and the rest of the gap to what he scored.`));
     // where the gap comes from
     const right = card("Where the gap comes from", "each piece's part of FP − xFP");
     const t2 = table([{ cols: [{ h: "Piece", cls: "l fz" }], end: 1 }, { cols: [{ h: "Exp" }, { h: "Act" }], end: 1 }, { cols: [{ h: "± FP/G" }, { h: "Share" }] }], { front: false });
@@ -1322,7 +1335,7 @@
   }
 
   function gameLog(host, p, meta) {
-    const c = card("Game log", "every week, xFP coloured within his own season"); host.append(c);
+    const c = card("Game log", "every week, xFP colored within his own season"); host.append(c);
     const F = meta.wfields, ix = (k) => F.indexOf(k);
     const t = table([{ cols: [{ h: "Wk", cls: "fz" }], end: 1 }, { cols: [{ h: "Opp" }, { h: "Snap%" }, { h: "Rts" }], end: 1 }, { name: "Receiving", end: 1, cols: [{ h: "Tgt" }, { h: "Rec" }, { h: "Yds" }, { h: "TD" }] },
                      { name: "Rushing", end: 1, cols: [{ h: "Car" }, { h: "Yds" }, { h: "TD" }] }, { name: "Fantasy", end: 1, cols: [{ h: "xFP" }, { h: "FP" }, { h: "Diff" }] }], { front: false });
@@ -1336,7 +1349,7 @@
     const sum = (k) => p.w.reduce((s, r) => s + (r[ix(k)] || 0), 0);
     t.addRow([td("Season", "l fz"), td(""), td(p.snpct == null ? "" : Math.round(p.snpct) + "%"), td(String(Math.round(sum("rts")))), td(String(sum("tgt"))), td(String(sum("rec"))), td(String(sum("ryd"))), td(String(sum("rtd"))),
               td(String(sum("car"))), td(String(sum("ruyd"))), td(String(sum("rutd"))), td(num(sum("xfp"))), td(num(sum("fp"))), td(sgn(sum("fp") - sum("xfp")))], "tot first");
-    c.append(t.box, el("p", "note", "xFP is coloured within his own season, darkest red his biggest-opportunity game. Passing stats aren't in the weekly rows yet; a QB's FP includes them."));
+    c.append(t.box, el("p", "note", "xFP is colored within his own season, darkest red his biggest-opportunity game. Passing stats aren't in the weekly rows yet; a QB's FP includes them."));
   }
 
   function staffOf(y, tm) { const r = (TEAMS[y] || []).find((x) => x.tm === tm); return r || {}; }
@@ -1348,13 +1361,11 @@
   function seasonBlock(id, cy, pos) {
     const sec = el("section", "sblock"), C = (window.FB_CAREER || {})[id] || {}, ys = Object.keys(C).map(Number).sort((a, b) => a - b);
     if (!ys.length) { sec.append(el("p", "note", window.FB_CAREER ? "No season lines for him yet." : "Couldn't load his seasons. Reload to try again.")); return sec; }
-    const QB = pos === "QB", recv = !QB, mob = isMobile();
+    const QB = pos === "QB", recv = !QB;
     const view = SB_VIEWS.some(([k]) => k === S.sbview) ? S.sbview : "std", vlab = SB_VIEWS.find(([k]) => k === view)[1];
     const setView = (k) => { S.sbview = k; save(); sec.replaceWith(seasonBlock(id, cy, pos)); };   // redrawn in place, so the page keeps its scroll
-    if (mob) { const dd = el("div", "sbviews sbviewsdd"), b = el("button", "btn btn-quiet tbtn sbviewdd", vlab + " ▾"); b.type = "button"; b.setAttribute("aria-haspopup", "listbox"); b.setAttribute("aria-expanded", "false");
-      b.addEventListener("click", (ev) => { ev.stopPropagation(); ddOpenOn(b, SB_VIEWS, view, setView); }); dd.append(b); sec.append(dd); }
-    else { const vs = el("div", "sbviews"); for (const [k, lab] of SB_VIEWS) { const b = el("button", "sbview" + (k === view ? " on" : ""), lab); b.type = "button"; b.addEventListener("click", () => { if (k !== view) setView(k); }); vs.append(b); } sec.append(vs); }
-    const hd = el("div", "sbhead"); hd.append(el("h3", "sbtitle", "Season by season")); sec.append(hd);
+    const hd = el("div", "sbhead"); hd.append(el("h3", "sbtitle", { QB: "Standard passing", RB: "Standard rushing", WR: "Standard receiving", TE: "Standard receiving" }[pos] || "Season by season")); sec.append(hd);
+    const vs = el("div", "sbviews"); for (const [k, lab] of SB_VIEWS) { const b = el("button", "sbview" + (k === view ? " on" : ""), lab); b.type = "button"; b.addEventListener("click", () => { if (k !== view) setView(k); }); vs.append(b); } sec.append(vs);
     // a column is a header and a cell function of the line (a season's, or the summed totals with _tot set); the totals' cells read the sums
     const S0 = (v) => String(Math.round(v || 0)), P = (a, b, d = 1) => (b ? pc(100 * (a || 0) / b, d) : "–"), R = (a, b, d = 1) => (b ? num((a || 0) / b, d) : "–"), G1 = (r) => Math.max(r.g || 0, 1);
     const xfpOf = (r) => (r.xr || 0) + (r.xu || 0) + (QB ? passX(r) : 0), rkHeat = (rk) => Math.min(99, Math.max(1, 100 - 100 * ((rk || 60) - 1) / 60));
@@ -1404,7 +1415,7 @@
     const box = t.box; box.classList.add("sbscroll"); sec.append(box); freeze(t);
     // Age slides under the frozen Season and fades as it goes (B-Ref's), so Tm ends up against Season
     box.addEventListener("scroll", () => { const ag = t.querySelector("thead th.age"), w = ag ? ag.offsetWidth : 0; t.style.setProperty("--sbage", w ? Math.max(0, 1 - box.scrollLeft / w).toFixed(2) : "1"); }, { passive: true });
-    sec.append(el("p", "note", "Coaches are the team's head coach and offensive coordinator that season (a traded player shows his main team's). FP/G and xFP/G are coloured by his rank at the position that season, by points scored and by expected points."));
+    sec.append(el("p", "note", "Coaches are the team's head coach and offensive coordinator that season (a traded player shows his main team's). FP/G and xFP/G are colored by his rank at the position that season, by points scored and by expected points."));
     return sec;
   }
 
@@ -1422,15 +1433,15 @@
     const sb = (k) => () => { if (S.bfSort === k) S.bfDir = -(S.bfDir || -1); else { S.bfSort = k; S.bfDir = -1; } save(); route(); };
     // one control, so a season pill in the Filters button's place
     const board = listFrame(main, { page: "backfields", title: "Backfields", sub: `by ${BF_COLS[sortK]}`,
-      ctl: [seasonPill(y, (v) => { S.bfSeason = v; save(); route(); }), count(`${rows.length} teams · ${y}`, `${rows.length} teams`)],
-      about: "How each team split its running back work. Shares count only the games the lead back played, so an injury doesn't make a bell cow look like a committee. Car% is coloured red for the most bell-cow backfields, blue for the most shared; Backs used the same way round. An RB2 in red outscored his lead back per opportunity, the case where more work tends to follow. Tap a column name to sort, a team for its week-by-week split." });
+      ctl: [(() => { const tb = el("div", "tbtns"), bar = secBar(), b = el("button", "sbview", y + " ▾"); b.type = "button"; b.setAttribute("aria-haspopup", "listbox"); b.addEventListener("click", (e) => { e.stopPropagation(); ddOpenOn(b, [...SEASONS].reverse().map((v) => [v, String(v)]), y, (v) => { S.bfSeason = v; save(); route(); }); }); bar.append(b); tb.append(bar); return tb; })(), count(`${rows.length} teams · ${y}`, `${rows.length} teams`)],
+      about: "How each team split its running back work. Shares count only the games the lead back played, so an injury doesn't make a bell cow look like a committee. Car% is colored red for the most bell-cow backfields, blue for the most shared; Backs used the same way round. An RB2 in red outscored his lead back per opportunity, the case where more work tends to follow. Tap a column name to sort, a team for its week-by-week split." });
     const t = table([{ cols: [{ h: "Tm", cls: "fz" }, { h: "Head coach", cls: "l" }, { h: "Off. coordinator", cls: "l" }], end: 1 },
                      { name: "Lead back, in his games", end: 1, cols: [{ h: "RB1", cls: "l" }, { h: "G" }, { h: "Car%", onSort: sb("rb1car"), lit: sortK === "rb1car", t: "His share of the team's RB carries in the games he played" }, { h: "Opp%", onSort: sb("rb1opp"), lit: sortK === "rb1opp", t: "Share of RB carries + targets" }, { h: "Snap%", onSort: sb("rb1snp"), lit: sortK === "rb1snp" }, { h: "GL%", onSort: sb("rb1gl"), lit: sortK === "rb1gl", t: "Share of RB carries inside the 5" }] },
                      { name: "The rest", end: 1, cols: [{ h: "RB2", cls: "l" }, { h: "Car%", onSort: sb("rb2car"), lit: sortK === "rb2car" }, { h: "Backs used", onSort: sb("eff"), lit: sortK === "eff", t: "Effective number of backs: 1 = one back took every carry, 2 = an even split" }] },
                      { name: "Passing game", end: 1, cols: [{ h: "RB Tgt%", onSort: sb("rbtgt"), lit: sortK === "rbtgt", t: "Share of all team targets that went to running backs" }] },
                      { name: "PPR pts per carry + target", end: 1, cols: [{ h: "RB1", onSort: sb("rb1fp"), lit: sortK === "rb1fp" }, { h: "RB2", onSort: sb("rb2fp"), lit: sortK === "rb2fp" }] }]);
     const box = boxOf(t, ["bf", y, sortK, dir].join(":"));
-    const carR = ranker(rows.map((r) => r.rb1car)), effR = ranker(rows.map((x) => x.eff)), sortR = ranker(rows.map((r) => val(r, sortK)));   // the sorted column is coloured among the 32 too
+    const carR = ranker(rows.map((r) => r.rb1car)), effR = ranker(rows.map((x) => x.eff)), sortR = ranker(rows.map((r) => val(r, sortK)));   // the sorted column is colored among the 32 too
     const KEYS = ["rb1car", "rb1opp", "rb1snp", "rb1gl", "rb2car", "eff", "rbtgt", "rb1fp", "rb2fp"];
     for (const r of sorted) {
       const b1 = r.rbs[0], b2 = r.rbs[1];
@@ -1491,7 +1502,7 @@
     if (view === "env") await loadScript("data/env.js").catch(() => {});
     main.textContent = "";
     // the dropdown: what the table shows (fantasy points by position, or the team's environment), the season and the window
-    POP.spec = { page: "teams", tabs: [["view", "View"], ["season", "Season"], ["window", "Games"], TABLE_TAB], keys: ["tmView", "tmSeason", "tmWin"], draw: (tab, h) => {
+    POP.spec = { page: "teams", tabs: [["view", "View"], ["season", "Season"], ["window", "Games"]], keys: ["tmView", "tmSeason", "tmWin"], draw: (tab, h) => {
       if (tab === "view") { const s = h.sec("What the table shows"); s.append(h.seg([["fp", "Fantasy by position"], ["env", "Environment"]], view, (v) => { S.tmView = v; save(); route(); })); h.note(s, "Environment: how much each offense plays, how often it passes, how it scores, what Vegas expects of it and how its line blocks."); if (view !== "fp") h.clear(() => { S.tmView = "fp"; save(); route(); }); }
       else if (tab === "season") { const s = h.sec("Which season"); s.append(h.row(h.lbl("Season"), seasonPill(y, (v) => { S.tmSeason = v; save(); route(); }))); h.note(s, D.meta.through < 18 ? `${y} is through week ${D.meta.through}.` : `${y}, the full season.`); if (y !== CUR) h.clear(() => { S.tmSeason = CUR; save(); route(); }); }
       else { const s = h.sec("Which games"); s.append(h.seg([[0, "Season"], [4, "Last 4"], [8, "Last 8"]], win, (v) => { S.tmWin = v; save(); route(); })); h.note(s, "Per team game over the whole season or its last 4 or 8 games — a team's games are the weeks any of its players has a row."); if (win) h.clear(() => { S.tmWin = 0; save(); route(); }); }
@@ -1535,12 +1546,12 @@
     const extra = (y !== CUR) + (win > 0), SK = { xfp: "xFP/G", fp: "FP/G", d: "+/−" };
     const board = listFrame(main, { page: "teams", title: "Teams", sub: `by ${NAME[sg]} ${SK[sk]}`,
       ctl: [filtersBtn("Team filters", extra), count(`${rows.length} teams · ${y}${D.meta.through < 18 ? " · through week " + D.meta.through : ""} · PPR${win ? ` · last ${win} games` : ""}`, `${rows.length} teams`)],
-      about: "Each offense's PPR points a game by position, and the expected points (xFP) its targets and carries were worth. xFP says how good the opportunities were; FP − xFP is what the players did with them. Every cell is coloured by where that team ranks among the 32 on it (red high); the sorted column is bold. Tap a column name to sort, a team for its backfield week by week. A QB's xFP prices his passing and rushing (each attempt and carry), so the QB +/− is what he did with his throws and runs. Fumbles lost and two-point conversions are in FP but not xFP." });
+      about: "Each offense's PPR points a game by position, and the expected points (xFP) its targets and carries were worth. xFP says how good the opportunities were; FP − xFP is what the players did with them. Every cell is colored by where that team ranks among the 32 on it (red high); the sorted column is bold. Tap a column name to sort, a team for its backfield week by week. A QB's xFP prices his passing and rushing (each attempt and carry), so the QB +/− is what he did with his throws and runs. Fumbles lost and two-point conversions are in FP but not xFP." });
     const t = table(groups), box = boxOf(t, ["tm", y, win, sortK, dir].join(":")); box.classList.add("nonm");   // the second frozen column is the club's code, not a name: it keeps its own width
     rows.forEach((r, i) => {
       const cells = [td(String(i + 1), "fz rk"), cellLink(r.tm, `#team/${r.tm}/${y}`, "l fz2"), td(String(r.n))];
       for (const g of TPOS.concat(["ALL"])) for (const k of ["xfp", "fp", "d"]) {
-        const v = r[g][k], c = td(k === "d" ? sgn(v) : num(v)); if (v != null) { paint(c, rk[g + ":" + k](v)); if (sortK !== g + ":" + k) c.classList.remove("heat"); } cells.push(c);   // every cell coloured by its rank; only the sorted column bold
+        const v = r[g][k], c = td(k === "d" ? sgn(v) : num(v)); if (v != null) { paint(c, rk[g + ":" + k](v)); if (sortK !== g + ":" + k) c.classList.remove("heat"); } cells.push(c);   // every cell colored by its rank; only the sorted column bold
       }
       t.addRow(cells);
     });
@@ -1606,7 +1617,7 @@
     const extra = (y !== CUR) + (win > 0) + 1;
     const board = listFrame(main, { page: "teams", title: "Teams", sub: `environment · by ${ENV_T[sortK][0]}`,
       ctl: [filtersBtn("Team filters", extra), count(`${rows.length} teams · ${y}${D.meta.through < 18 ? " · through week " + D.meta.through : ""}${win ? ` · last ${win} games` : ""}`, `${rows.length} teams`)],
-      about: "Each offense's environment: what Vegas expects it to score, how it has scored, how much it plays and passes, and how its line blocks (the O-line models: the line's own sacks from FTN's charting, 2022 on, and line yards with the back, the defense and the box taken out) — from the play-by-play and the games list's lines. Every cell is coloured by its rank among the 32 (red is better for fantasy: more scoring, more passing, faster, fewer sacks). Tested on every team-season 2016-25: the implied total is the steadiest of these and the best read on the points to come (a team's first-half implied total tracks its second-half skill-position FP / G at r .51, EPA / play the same, red-zone trips .43, neutral pass rate .26, pace .13). Pass rate and PROE use neutral plays only, so a team that trails all game doesn't read as pass-happy. Tap a column name to sort, a team for its backfield." });
+      about: "Each offense's environment: what Vegas expects it to score, how it has scored, how much it plays and passes, and how its line blocks (the O-line models: the line's own sacks from FTN's charting, 2022 on, and line yards with the back, the defense and the box taken out) — from the play-by-play and the games list's lines. Every cell is colored by its rank among the 32 (red is better for fantasy: more scoring, more passing, faster, fewer sacks). Tested on every team-season 2016-25: the implied total is the steadiest of these and the best read on the points to come (a team's first-half implied total tracks its second-half skill-position FP / G at r .51, EPA / play the same, red-zone trips .43, neutral pass rate .26, pace .13). Pass rate and PROE use neutral plays only, so a team that trails all game doesn't read as pass-happy. Tap a column name to sort, a team for its backfield." });
     const t = table(groups), box = boxOf(t, ["te", y, win, sortK, dir].join(":")); box.classList.add("nonm");
     rows.forEach((r, i) => {
       const cells = [td(String(i + 1), "fz rk"), cellLink(r.tm, `#team/${r.tm}/${y}`, "l fz2"), td(String(r.n))];
@@ -1639,7 +1650,7 @@
     const meta = D.meta, last = meta.weeks, K = Math.min(Math.max(1, +S.rwWeek || last), last), pos = ["RB", "WR", "TE"].includes(S.rwPos) ? S.rwPos : "RB";
     const g = pos === "RB" ? "RB" : "WR", mkt = meta.market, past = y < CUR || K < last, thr = RW_FLAG[g];
     // the dropdown: the position, then the season and the week the board is read after
-    POP.spec = { page: "roles", tabs: [["position", "Position"], ["season", "Season"], TABLE_TAB], keys: ["rwPos", "rwSeason", "rwWeek"], draw: (tab, h) => {
+    POP.spec = { page: "roles", tabs: [["position", "Position"], ["season", "Season"]], keys: ["rwPos", "rwSeason", "rwWeek"], draw: (tab, h) => {
       if (tab === "position") { const s = h.sec("Position"); s.append(h.seg(["RB", "WR", "TE"].map((p) => [p, p]), pos, (p) => { S.rwPos = p; save(); route(); })); h.note(s, "A back's share is of his team's running-back carries and targets, a receiver's or tight end's of his team's targets — always in the games he played."); }
       else {
         const s = h.sec("Which season"); s.append(h.row(h.lbl("Season"), seasonPill(y, (v) => { S.rwSeason = v; S.rwWeek = null; save(); route(); }, [...yrs].reverse())));
@@ -1676,12 +1687,12 @@
       { name: "Rest of season", end: 1, cols: [col("Proj", "proj", "Projected share for the rest of the season: to date, last three and preseason, weighted by what held up in past seasons"), col(mkt ? "vs drafts" : "vs model", "d", "Projected share minus the preseason expectation"), col("Pts/G", "pts", "Projected PPR points a game for the rest of the season")]
         .concat(past ? [col("Actual", "rest", "His actual share over the rest of the season (3+ games)"), { h: "Act pts", t: "His actual PPR points a game over the rest of the season" }] : []) }];
     const t = table(groups), box = boxOf(t, ["rw", y, pos, K, sortK, dir].join(":")); // the name ellipsises beside its badge in the 116px column (the baseball's IL badge)
-    const prc = ranker(rows.map((x) => x.w[ix("proj")])), sortR = ranker(rows.map((x) => val(x, sortK)), sortK !== "adp");   // the sorted column coloured among the rows (ADP: lower is better)
+    const prc = ranker(rows.map((x) => x.w[ix("proj")])), sortR = ranker(rows.map((x) => val(x, sortK)), sortK !== "adp");   // the sorted column colored among the rows (ADP: lower is better)
     rows.forEach((x, i) => {
       const r = x.r, w = x.w, nm = td(null, "l fz2"), wrap = el("div", "nmwrap"); wrap.append(playerLink(r.n, r.id)); nm.append(wrap);   // the name ellipsises on a phone, the badge stays (the baseball's .name.hasil)
       if (x.d >= thr) { const f = el("span", "rwflag", document.documentElement.dataset.view === "mobile" ? "More" : "More work"); f.title = "More work: his projected rest-of-season share beats the drafts' by the flag's margin"; wrap.append(f); }   // a phone's says "More" so the name keeps room in the 116px column (the IL badge's length)
       const c = { adp: td(r.adp ? `${num(r.adp, 0)} · ${pos}${adpRank.get(r.id)}` : "–"), mk: td(pc(x.base)), td: td(pc(w[ix("td")])), l3: td(w[ix("l3")] == null ? "–" : pc(w[ix("l3")])), proj: td(pc(w[ix("proj")])), d: td(sgn(x.d)), pts: td(num(w[ix("pts")])), rest: td(w[ix("rest")] == null ? "–" : pc(w[ix("rest")])) };
-      paint(c.d, 50 + 50 * Math.max(-1, Math.min(1, x.d / (thr * 2)))); paint(c.proj, prc(w[ix("proj")]));   // vs drafts and Proj are always coloured; bold only on the sorted column
+      paint(c.d, 50 + 50 * Math.max(-1, Math.min(1, x.d / (thr * 2)))); paint(c.proj, prc(w[ix("proj")]));   // vs drafts and Proj are always colored; bold only on the sorted column
       for (const k of ["d", "proj"]) if (k !== sortK) c[k].classList.remove("heat");
       if (c[sortK] && !["d", "proj"].includes(sortK)) paint(c[sortK], sortR(val(x, sortK)));
       const cells = [td(String(i + 1), "fz rk"), nm, td(r.tm), c.adp, c.mk];
@@ -1745,7 +1756,7 @@
     const y = CUR, pos = ["WR", "TE", "RB"].includes(S.trPos) ? S.trPos : "WR", g = pos;
     const [D] = await Promise.all([ensure(y), loadScript("data/env.js").catch(() => {})]);
     main.textContent = "";
-    POP.spec = { page: "trends", tabs: [["position", "Position"], TABLE_TAB], keys: ["trPos"], draw: (tab, h) => {
+    POP.spec = { page: "trends", tabs: [["position", "Position"]], keys: ["trPos"], draw: (tab, h) => {
       const s = h.sec("Position"); s.append(h.seg(["WR", "TE", "RB"].map((x) => [x, x]), pos, (x) => { S.trPos = x; save(); route(); }));
       h.note(s, "A receiver's or tight end's snap, route and target shares; a back's snap, carry, opportunity (carries + targets) and target shares. Games he played 5%+ of the snaps; 5 needed.");
     } };
@@ -1762,7 +1773,7 @@
       { h: "Δ", t: "Next 4 less Before: the part of his change the history says will hold", onSort: sb(k + ":d"), lit: sortK === k + ":d" }] });
     const board = listFrame(main, { page: "trends", title: "Trends", sub: `${POS_WORD[pos]}s · by ${TR_LAB[sk] ? TR_LAB[sk][0] : ""} ${{ p: "before", l3: "last 3", n: "next 4", d: "Δ" }[sf] || ""}`,
       ctl: [filtersBtn(`${POS_WORD[pos]} filters`, 0), count(`${rows.length} ${pos}s with 5+ games · ${y} · through week ${D.meta.through}`, `${rows.length} ${pos}s`)],
-      about: `Each player's shares in his last three games against his games before them, and what the history says his next four will look like. Fitted on every 2017-25 player-season at every week (18,067 windows): playing time follows the last three games — route% and snap% weigh them two to one or more over his earlier games, and 70-85% of a one-sd jump held for the next four — while target share weighs the two about equally and about half of a jump held. ${g === "RB" ? "A back's opportunity share is his carries + targets over his team's; Rising / Falling marks a projected change of 4+ points." : "Rising / Falling marks a projected change of 2.5+ points of target share."} A game counts when he played 5%+ of the snaps. This season's routes are estimated (snap share × his team's dropbacks) until nflverse publishes the participation data after the season, so Route% follows Snap% for now. Δ is coloured red up, blue down; the sorted column is bold.` });
+      about: `Each player's shares in his last three games against his games before them, and what the history says his next four will look like. Fitted on every 2017-25 player-season at every week (18,067 windows): playing time follows the last three games — route% and snap% weigh them two to one or more over his earlier games, and 70-85% of a one-sd jump held for the next four — while target share weighs the two about equally and about half of a jump held. ${g === "RB" ? "A back's opportunity share is his carries + targets over his team's; Rising / Falling marks a projected change of 4+ points." : "Rising / Falling marks a projected change of 2.5+ points of target share."} A game counts when he played 5%+ of the snaps. This season's routes are estimated (snap share × his team's dropbacks) until nflverse publishes the participation data after the season, so Route% follows Snap% for now. Δ is colored red up, blue down; the sorted column is bold.` });
     const t = table(groups), box = boxOf(t, ["tr", y, pos, sortK, dir].join(":"));
     const rk = {}; for (const k of keys) for (const f of ["p", "l3", "n"]) rk[k + f] = ranker(rows.map((x) => x.t.m[k] && x.t.m[k][f]));
     rows.forEach((x, i) => {
@@ -1865,7 +1876,7 @@
     // and next game; this page's own linear fit stands in for a player the file doesn't have (or a site without the file)
     const RS = window.FB_ROS && window.FB_ROS.meta.season === y ? window.FB_ROS : null;
     main.textContent = "";
-    POP.spec = { page: "proj", tabs: [["position", "Position"], TABLE_TAB], keys: ["prPos"], draw: (tab, h) => {
+    POP.spec = { page: "proj", tabs: [["position", "Position"]], keys: ["prPos"], draw: (tab, h) => {
       const s = h.sec("Position"); s.append(h.seg(["QB", "RB", "WR", "TE"].map((x) => [x, x]), pos, (x) => { S.prPos = x; save(); route(); }));
       h.note(s, "Everyone with 3+ games (5%+ of the snaps) and 4+ FP / G. Tight ends and receivers are their own fits; fullbacks count as backs.");
     } };
@@ -1883,7 +1894,7 @@
       { name: "Rest of season", end: 1, cols: [col("Proj", "proj", "Projected PPR points a game for the rest of the season"), col("Δ", "d", "Projected less his FP / G to date"), col("Left", "left", "His team's games left"), col("Total", "tot", "Projected points a game × games left (no injuries assumed)")] }];
     const board = listFrame(main, { page: "proj", title: "Projections", sub: `${POS_WORD[pos]}s · rest of season · by ${{ proj: "Proj", nxt: "next game", tot: "Total", fpg: "FP/G", xg: "xFP/G", f3: "Last 3", ppg: String(y - 1), imp: "Implied", sos: "SOS", left: "Left", d: "Δ" }[sortK]}`,
       ctl: [filtersBtn(`${POS_WORD[pos]} filters`, 0), count(`${rows.length} ${pos}s · ${y} · through week ${D.meta.through}`, `${rows.length} ${pos}s`)],
-      about: RS ? `Projected PPR points for his next game and a game for the rest of the season, from the projection models: every input the site has, after week ${RS.meta.through} — his points and expected points to date, over his last three and in his last game; every usage share (snaps, targets per route, target and air-yard share, carry and opportunity share, weighted opportunity, red-zone, goal-line, end-zone and deep looks); efficiency (catch rate and YAC over expected, yards per target and carry, EPA, TD rate, explosive and stuffed runs); a QB's passing (attempts, EPA, CPOE, sacks, aDOT, scrambles); his last two seasons; age, draft pick, years in the league, size; games missed; his team (Vegas implied totals, plays, neutral pass rate, points, EPA, its QB's EPA); his schedule (next game's implied total, home or away, the next and remaining opponents' matchups); and Role Watch's preseason and current lines — ${RS.meta.features} in all, a ridge model and a regularised boosted-tree model averaged, one pair a position. Tested on 2016-25 with every season held out of its own fit, the mean miss on the rest of the season (QB / RB / WR / TE): ${RS.meta.mae ? RS.meta.mae.ros.join(" / ") : ""}, against ${RS.meta.mae ? RS.meta.mae.lin.join(" / ") : ""} for the old five-input fit and ${RS.meta.mae ? RS.meta.mae.fpg.join(" / ") : ""} for his FP / G to date; on the next game ${RS.meta.mae ? RS.meta.mae.nxt.join(" / ") : ""} (one game is mostly noise: the best model explains a quarter of it). Inputs shows the old fit's few; Total = rest-of-season projection × games left, no injuries assumed.` : `Each player's projected PPR points a game for the rest of the season, from his points and expected points so far and over his last three games, his ${y - 1} points a game, his team's Vegas implied total and his remaining schedule — weighted by a fit on every 2016-25 player at weeks 4-14, each season held out of its own fit (24,179 player-windows). It misses what a player actually scores the rest of the way by 2.5-3.3 points a game on average (QB 3.15, RB 3.26, WR 3.09, TE 2.52), 7-14% less than his FP / G to date does (QB 3.66, RB 3.54, WR 3.32, TE 2.77). The gain is expected points and last season; the implied total and the schedule added nothing measurable in the test, so they barely move it. Total assumes he plays every game left. Coloured among the rows; the sorted column is bold.` });
+      about: RS ? `Projected PPR points for his next game and a game for the rest of the season, from the projection models: every input the site has, after week ${RS.meta.through} — his points and expected points to date, over his last three and in his last game; every usage share (snaps, targets per route, target and air-yard share, carry and opportunity share, weighted opportunity, red-zone, goal-line, end-zone and deep looks); efficiency (catch rate and YAC over expected, yards per target and carry, EPA, TD rate, explosive and stuffed runs); a QB's passing (attempts, EPA, CPOE, sacks, aDOT, scrambles); his last two seasons; age, draft pick, years in the league, size; games missed; his team (Vegas implied totals, plays, neutral pass rate, points, EPA, its QB's EPA); his schedule (next game's implied total, home or away, the next and remaining opponents' matchups); and Role Watch's preseason and current lines — ${RS.meta.features} in all, a ridge model and a regularised boosted-tree model averaged, one pair a position. Tested on 2016-25 with every season held out of its own fit, the mean miss on the rest of the season (QB / RB / WR / TE): ${RS.meta.mae ? RS.meta.mae.ros.join(" / ") : ""}, against ${RS.meta.mae ? RS.meta.mae.lin.join(" / ") : ""} for the old five-input fit and ${RS.meta.mae ? RS.meta.mae.fpg.join(" / ") : ""} for his FP / G to date; on the next game ${RS.meta.mae ? RS.meta.mae.nxt.join(" / ") : ""} (one game is mostly noise: the best model explains a quarter of it). Inputs shows the old fit's few; Total = rest-of-season projection × games left, no injuries assumed.` : `Each player's projected PPR points a game for the rest of the season, from his points and expected points so far and over his last three games, his ${y - 1} points a game, his team's Vegas implied total and his remaining schedule — weighted by a fit on every 2016-25 player at weeks 4-14, each season held out of its own fit (24,179 player-windows). It misses what a player actually scores the rest of the way by 2.5-3.3 points a game on average (QB 3.15, RB 3.26, WR 3.09, TE 2.52), 7-14% less than his FP / G to date does (QB 3.66, RB 3.54, WR 3.32, TE 2.77). The gain is expected points and last season; the implied total and the schedule added nothing measurable in the test, so they barely move it. Total assumes he plays every game left. Colored among the rows; the sorted column is bold.` });
     const t = table(groups), box = boxOf(t, ["pr", y, pos, sortK, dir].join(":"));
     const rk = {}; for (const k of Object.keys(K)) rk[k] = ranker(rows.map(K[k]));
     rows.forEach((x, i) => {
@@ -1932,14 +1943,14 @@
     const base = hit / Math.max(1, tot);
     const rows = Object.values(G).filter((g) => g.n >= 20 && g.b >= 3).map((g) => ({ ...g, rate: g.b / g.n })).sort((a, b) => b.b - a.b).slice(0, 12);
     const wrap = el("section"); wrap.id = "board"; wrap.classList.add("weekpage");
-    wrap.append(el("h2", null, "Breakout types"), el("p", "note", `The kinds of player who most often beat their preseason projection by 4+ points a game, ${ys[0]}-${ys[ys.length - 1]}: ${hit} breakouts in ${tot} projected seasons (${(base * 100).toFixed(0)}% overall). Ranked by how many there were; the rate and lift say how much each type is worth betting on.`));
+    wrap.append(secBar(), el("h2", "weekh", "Breakout types"), el("p", "note", `The kinds of player who most often beat their preseason projection by 4+ points a game, ${ys[0]}-${ys[ys.length - 1]}: ${hit} breakouts in ${tot} projected seasons (${(base * 100).toFixed(0)}% overall). Ranked by how many there were; the rate and lift say how much each type is worth betting on.`));
     const t = el("table", "br weekt"), h = el("tr"); for (const x of ["#", "Type", "Breakouts", "Seasons", "Rate", "vs all", "Biggest examples", "Candidates now"]) h.append(el("th", null, x)); t.append(h);
     rows.forEach((g, i) => {
       const cand = now.filter((c) => c.k === g.pos + "|" + g.yr && c.v.bo != null).sort((a, b) => b.v.bo - a.v.bo).slice(0, 4).map((c) => `${c.e.n} ${Math.round(c.v.bo)}%`).join(", ") || "–";
       const ex = g.ex.sort((a, b) => b.d - a.d).slice(0, 3).map((z) => `${z.n} '${String(z.y).slice(2)} +${z.d.toFixed(1)}`).join(", ");
       const r = el("tr", "archrow"); r.tabIndex = 0; r.title = "Open the candidates"; r.addEventListener("click", () => archPop(g, now)); r.addEventListener("keydown", (e) => { if (e.key === "Enter") archPop(g, now); }); for (const x of [String(i + 1), `Year ${g.yr}${g.yr === 8 ? "+" : ""} ${g.pos}`, String(g.b), String(g.n), (g.rate * 100).toFixed(0) + "%", (g.rate / base).toFixed(1) + "×", ex, cand]) r.append(el("td", null, x)); t.append(r);
     });
-    const bx = el("div", "fscroll brscroll"); bx.append(t); wrap.append(bx); main.append(wrap);
+    wrap.append(wk(t)); main.append(wrap);
   }
   async function preseasonPage(main) {
     await loadScript("data/pre.js").catch(() => {});
@@ -1947,7 +1958,7 @@
     if (!PR) { main.append(el("p", "load", "The preseason projections haven't been built yet.")); return; }
     const yrs = PR.meta.seasons.map(Number), y = yrs.includes(+S.psSeason) ? +S.psSeason : PR.meta.current, pos = ["QB", "RB", "WR", "TE"].includes(S.psPos) ? S.psPos : "RB";
     await ensure(y).catch(() => {});
-    POP.spec = { page: "preseason", tabs: [["position", "Position"], ["season", "Season"], TABLE_TAB], keys: ["psPos", "psSeason"], draw: (tab, h) => {
+    POP.spec = { page: "preseason", tabs: [["position", "Position"], ["season", "Season"]], keys: ["psPos", "psSeason"], draw: (tab, h) => {
       if (tab === "position") { const s_ = h.sec("Position"); s_.append(h.seg(["QB", "RB", "WR", "TE"].map((x) => [x, x]), pos, (x) => { S.psPos = x; save(); route(); })); }
       else { const s_ = h.sec("Which season"); s_.append(h.row(h.lbl("Season"), seasonPill(y, (v) => { S.psSeason = v; save(); route(); }, [...yrs].reverse()))); h.note(s_, "A past season shows what the model would have said at that kickoff, fitted only on the seasons before it."); if (y !== PR.meta.current) h.clear(() => { S.psSeason = PR.meta.current; save(); route(); }); }
     } };
@@ -1998,12 +2009,13 @@
   // This week (Sean's recommendation, 12 Nov 2026: the site had no page that answers "who do I start, who do I add"): a start / sit comparison on the
   // projection models' next-game and rest-of-season numbers, and the waiver risers — players the models now project well above where the preseason
   // model had them, with the upside model's chance of a breakout beside it. League-blind: the site has no league connection yet, so "available" is yours to check.
+  const wk = (t) => { const b = el("div", "tbox wkbox"); b.append(t); return b; };   // a plain table in the site's frame, sliding sideways in its own box
   async function weekPage(main) {
     const y = CUR, [D] = await Promise.all([ensure(y), loadScript("data/ros.js").catch(() => {}), loadScript("data/pre.js").catch(() => {})]);
     main.textContent = "";
     const RS = window.FB_ROS && window.FB_ROS.meta.season === y ? window.FB_ROS : null, PR = window.FB_PRE && window.FB_PRE.s[String(y)];
     const wrap = el("div", "weekpage"); main.append(wrap);
-    wrap.append(el("h2", "weekh", "This week"), el("p", "weeknote", RS ? `Projections after week ${RS.meta.through}: the models' next game and rest-of-season points a game, PPR. Pick two players to compare, or scan the risers below.` : "The projection models haven't been built for this season yet."));
+    wrap.append(secBar(), el("h2", "weekh", "Start / sit"), el("p", "weeknote", RS ? `Projections after week ${RS.meta.through}: the models' next game and rest-of-season points a game, PPR. Pick two players to compare, or scan the risers below.` : "The projection models haven't been built for this season yet."));
     if (!RS) return;
     const pool = D.players.filter((p) => ["QB", "RB", "WR", "TE"].includes(posGroup(p.pos)) && RS.p[p.id] && RS.p[p.id].ros != null).sort((a, b) => RS.p[b.id].ros - RS.p[a.id].ros);
     const byName = new Map(pool.map((p) => [p.n.toLowerCase(), p]));
@@ -2021,7 +2033,7 @@
       for (const [lab, k] of L) { const tr = el("tr"), va = x[k], vb = z[k]; tr.append(el("td", "l", lab));
         for (const [v, o] of [[va, vb], [vb, va]]) { const c = el("td", null, v == null ? "–" : k === "bo" ? Math.round(v) + "%" : num(v)); if (v != null && o != null && v > o) c.classList.add("win"); tr.append(c); } t.append(tr); }
       const sa = (x.nxt || 0) * 0.6 + x.ros * 0.4, sb = (z.nxt || 0) * 0.6 + z.ros * 0.4, w = sa >= sb ? A : B, d = Math.abs(sa - sb);
-      res.append(t, el("p", "weekverdict", `${d < 0.6 ? "Close call — lean " : "Start "}${w.n}${d < 0.6 ? " on the upside number" : ""} (blend of next game 60% and rest of season 40%: ${num(Math.max(sa, sb))} vs ${num(Math.min(sa, sb))}).`));
+      res.append(wk(t), el("p", "weekverdict", `${d < 0.6 ? "Close call — lean " : "Start "}${w.n}${d < 0.6 ? " on the upside number" : ""} (blend of next game 60% and rest of season 40%: ${num(Math.max(sa, sb))} vs ${num(Math.min(sa, sb))}).`));
     };
     a.addEventListener("input", draw); b.addEventListener("input", draw); draw();
     // waiver risers: the models' rest-of-season line against where the preseason model had him
@@ -2029,16 +2041,7 @@
     wrap.append(el("h3", "weekh3", "Risers: projected well above the preseason line"));
     const t2 = el("table", "br weekt"), h2 = el("tr"); for (const h of ["Player", "Pos", "Tm", "Preseason", "Now (ROS)", "Δ", "Next game", "Upside"]) h2.append(el("th", null, h)); t2.append(h2);
     for (const x of rs) { const tr = el("tr"), nm = el("td", "l"); nm.append(playerLink(x.p.n, x.p.id)); tr.append(nm, el("td", null, posGroup(x.p.pos)), el("td", null, x.p.tm || ""), el("td", null, num(x.pre)), el("td", null, num(x.ros)), el("td", "win", "+" + num(x.d)), el("td", null, x.nxt == null ? "–" : num(x.nxt)), el("td", null, x.bo == null ? "–" : Math.round(x.bo) + "%")); t2.append(tr); }
-    wrap.append(rs.length ? t2 : el("p", "weeknote", "No risers over 2 points right now."));
-    // dynasty / trade value: points a game over a replacement starter, times an age curve — a single number to compare players across positions
-    const REP = { QB: 14, RB: 30, WR: 36, TE: 12 }, AGE = { QB: [[33, 1], [36, 0.8], [99, 0.5]], RB: [[24, 1.15], [26, 1.05], [27, 0.95], [28, 0.85], [29, 0.7], [99, 0.5]], WR: [[24, 1.15], [27, 1.05], [29, 0.95], [31, 0.8], [99, 0.6]], TE: [[25, 1.1], [28, 1.0], [31, 0.85], [99, 0.65]] };
-    const byPos = {}; for (const p of pool) (byPos[posGroup(p.pos)] = byPos[posGroup(p.pos)] || []).push(p);
-    const base = {}; for (const k in byPos) { const l = byPos[k].map((p) => RS.p[p.id].ros).sort((m, n) => n - m); base[k] = l[Math.min(REP[k], l.length) - 1] || 0; }
-    const dv = pool.map((p) => { const g = posGroup(p.pos), pr = PR && PR[p.id], age = pr && pr.age != null ? pr.age : null, ros = RS.p[p.id].ros; let mult = 1; if (age != null) for (const [lim, m] of AGE[g]) if (age < lim) { mult = m; break; } return { p, g, age, ros, v: Math.max(0, ros - base[g]) * mult * 10 + 0 }; }).filter((x) => x.v > 0).sort((m, n) => n.v - m.v).slice(0, 40);
-    wrap.append(el("h3", "weekh3", "Dynasty and trade value"), el("p", "weeknote", "Rest-of-season points a game over a replacement starter at his position (QB12, RB30, WR36, TE12 deep), times an age curve, scaled to a single number. Use it to compare across positions."));
-    const t3 = el("table", "br weekt"), h3 = el("tr"); for (const h of ["#", "Player", "Pos", "Age", "Proj/G", "Value"]) h3.append(el("th", null, h)); t3.append(h3);
-    dv.forEach((x, i) => { const tr = el("tr"), nm = el("td", "l"); nm.append(playerLink(x.p.n, x.p.id)); tr.append(el("td", null, String(i + 1)), nm, el("td", null, x.g), el("td", null, x.age == null ? "–" : num(x.age, 0)), el("td", null, num(x.ros)), el("td", "win", num(x.v, 0))); t3.append(tr); });
-    wrap.append(t3);
+    wrap.append(rs.length ? wk(t2) : el("p", "weeknote", "No risers over 2 points right now."));
   }
 
 
@@ -2050,9 +2053,9 @@
   async function leaguePage(main) {
     const y = CUR, [D] = await Promise.all([ensure(y), loadScript("data/ros.js").catch(() => {}), loadScript("data/pre.js").catch(() => {})]);
     main.textContent = ""; const wrap = el("div", "weekpage"); main.append(wrap);
-    wrap.append(el("h2", "weekh", "League"));
+    wrap.append(secBar(), el("h2", "weekh", "My league"));
     const cfg = store.get("league", null), RS = window.FB_ROS && window.FB_ROS.meta.season === y ? window.FB_ROS : null, PR = window.FB_PRE && window.FB_PRE.s[String(y)];
-    const form = el("div", "weekbar"), li = el("input", "weekin"), ui = el("input", "weekin"), go = el("button", "linkbtn", cfg ? "Reconnect" : "Connect");
+    const form = el("div", "weekbar"), li = el("input", "weekin"), ui = el("input", "weekin"), go = el("button", "btn", cfg ? "Reconnect" : "Connect");
     li.placeholder = "Sleeper league ID"; ui.placeholder = "Your Sleeper username"; li.value = cfg ? cfg.id : ""; ui.value = cfg ? cfg.user : ""; go.type = "button";
     form.append(li, ui, go); wrap.append(form);
     const out = el("div"); wrap.append(out);
@@ -2067,7 +2070,7 @@
         const P = new Map(D.players.map((p) => [p.id, p])), val = (id) => (RS && RS.p[id] ? RS.p[id] : null);
         out.append(el("p", "weeknote", `${lg.name} · ${rosters.length} teams · ${lg.scoring_settings && lg.scoring_settings.rec === 1 ? "PPR" : lg.scoring_settings && lg.scoring_settings.rec === 0.5 ? "half PPR" : "standard"} · projections are PPR`));
         const tbl = (title, rows, cols) => { out.append(el("h3", "weekh3", title)); const t = el("table", "br weekt"), h = el("tr"); for (const x of cols) h.append(el("th", null, x)); t.append(h);
-          for (const r of rows) { const tr = el("tr"); r.forEach((v, i) => { const td = el("td", i === 0 ? "l" : null); if (v && v.p) td.append(playerLink(v.p.n, v.p.id)); else td.textContent = v == null ? "–" : v; tr.append(td); }); t.append(tr); } out.append(t); };
+          for (const r of rows) { const tr = el("tr"); r.forEach((v, i) => { const td = el("td", i === 0 ? "l" : null); if (v && v.p) td.append(playerLink(v.p.n, v.p.id)); else td.textContent = v == null ? "–" : v; tr.append(td); }); t.append(tr); } out.append(wk(t)); };
         const row = (id) => { const p = P.get(id), v = val(id), pr = PR && PR[id]; return p ? [{ p }, posGroup(p.pos), p.tm || "", v && v.nxt != null ? num(v.nxt) : "–", v && v.ros != null ? num(v.ros) : "–", pr && pr.bo != null ? Math.round(pr.bo) + "%" : "–"] : null; };
         if (mine) { const ids = (mine.players || []).map(toSite).filter(Boolean); const rs = ids.map(row).filter(Boolean).sort((a, b) => (parseFloat(b[4]) || -1) - (parseFloat(a[4]) || -1)); tbl("Your roster · " + (uname.get(mine.owner_id) || ""), rs, ["Player", "Pos", "Tm", "Next", "ROS/G", "Upside"]); }
         else out.append(el("p", "weeknote lgwarn", "Couldn't find your team: check the username matches your Sleeper account."));
@@ -2087,7 +2090,7 @@
     const y = CUR, view = S.scView === "def" ? "def" : "rest";
     const [D] = await Promise.all([ensure(y), loadScript("data/env.js").catch(() => {})]);
     main.textContent = "";
-    POP.spec = { page: "schedule", tabs: [["view", "View"], TABLE_TAB], keys: ["scView"], draw: (tab, h) => {
+    POP.spec = { page: "schedule", tabs: [["view", "View"]], keys: ["scView"], draw: (tab, h) => {
       const s = h.sec("What the table shows"); s.append(h.seg([["rest", "Remaining schedule"], ["def", "Defense vs position"]], view, (v) => { S.scView = v; save(); route(); }));
       h.note(s, "Remaining schedule: each offense's games left, their opponents' average matchup factor by position, and the same for the fantasy playoffs (weeks 15-17). Defense vs position: each defense's points allowed a game by position and its factor.");
     } };
@@ -2128,7 +2131,7 @@
   // (18 Oct 2026; Sean: "for WRs I want like target share tprr yprr and I also want a dynasty view of that so I can look at rookies
   // across years second year guys across years etc"). A career year is the season less his first NFL season (the draft year, else
   // nflverse's rookie season: index.js rk) plus one. Every season's file loads, the rows are the position's player-seasons in that
-  // year at the minimum, and the sorted column is coloured against that same year in every class — the season and draft filters
+  // year at the minimum, and the sorted column is colored against that same year in every class — the season and draft filters
   // only narrow what's listed, so a 2026 rookie is still placed among every rookie since 2016.
   const DY_YRS = [[1, "Rookies"], [2, "Year 2"], [3, "Year 3"], [4, "Year 4"], [5, "Year 5+"], [0, "All"]];
   const DY_RDS = [["", "All picks"], ["1", "Round 1"], ["2", "Round 2"], ["3", "Round 3"], ["4", "Rounds 4-7"], ["0", "Undrafted"]];
@@ -2152,7 +2155,7 @@
          ["On top of his FP / G", "draft round adds the most for a rookie (partial r −.26), then RYOE (+.13); the elusive rating (.00), broken tackles and yards after contact add nothing. In year 2, youth (−.29) and draft round (−.33) still add, RYOE (+.17) and explosive runs (+.15) a little."]],
   };
   const rookieYr = (e) => (e ? e.rk || (e.dr && e.dr[0]) || null : null);
-  async function dynasty(main) {
+  async function classes(main) {
     main.textContent = ""; main.append(el("p", "load", "Loading every season…"));
     await Promise.all(SEASONS.map(ensure));
     const pos = ["WR", "TE", "RB", "QB"].includes(S.dyPos) ? S.dyPos : "WR", cy = DY_YRS.some((x) => x[0] === S.dyYr) ? S.dyYr : 1;
@@ -2179,14 +2182,14 @@
     const rows = cohort.filter((r) => (!sy || r.y === sy) && (rd === "" || (rd === "4" ? r.rnd >= 4 : +rd === r.rnd)));
     const val = (r, kk) => kk === "y" ? r.y : kk === "age" ? r.p.age : kk === "pick" ? r.pick : kk === "cy" ? r.cy : kk.startsWith("n:") ? (r.nm ? r.nm[kk.slice(2)] : null) : r.m[kk];
     rows.sort((a, b) => { const va = val(a, k), vb = val(b, k); if (va == null) return 1; if (vb == null) return -1; return dir * (va - vb) || b.y - a.y; });
-    // the sorted column's colour: his place among the same career year in every class
+    // the sorted column's color: his place among the same career year in every class
     const mkey = k.startsWith("n:") ? k.slice(2) : k, hib = METRIC[mkey] ? METRIC[mkey].hib !== 0 : null;
     const ref = hib == null ? null : cohort.map((r) => val(r, k)).filter((x) => x != null && isFinite(x)).sort((a, b) => a - b);
     const pctIn = (v) => { if (v == null || !isFinite(v) || !ref || ref.length < 8) return null; let lo = 0, eq = 0; for (const x of ref) { if (x < v) lo++; else if (x === v) eq++; } const q = 100 * (lo + eq / 2) / ref.length; return hib ? q : 100 - q; };
     main.textContent = "";
     const yrLab = (DY_YRS.find((x) => x[0] === cy) || [0, "All"])[1], curM = window.FB[CUR].meta, partial = curM.through < 18;
     // the dropdown: the position; the year in the league and the draft round; the season (or every class) and the minimum
-    POP.spec = { page: "dynasty", tabs: [["position", "Position"], ["year", "Year and draft"], ["season", "Season"], TABLE_TAB], keys: ["dyPos", "dyYr", "dyRd", "dySeason", "dyMin"], draw: (tab, h) => {
+    POP.spec = { page: "classes", tabs: [["position", "Position"], ["year", "Year and draft"], ["season", "Season"]], keys: ["dyPos", "dyYr", "dyRd", "dySeason", "dyMin"], draw: (tab, h) => {
       if (tab === "position") { const s = h.sec("Position"); s.append(h.seg(["WR", "TE", "RB", "QB"].map((x) => [x, x]), pos, (x) => { S.dyPos = x; save(); route(); })); h.note(s, "Tight ends carry the receivers' columns; fullbacks count as running backs. Each position keeps its own sort and minimum."); }
       else if (tab === "year") {
         const s = h.sec("Year in the league"); s.append(h.seg(DY_YRS, cy, (v) => { S.dyYr = v; save(); route(); })); h.note(s, "A career year is the season less his first NFL season (the draft year, else nflverse's rookie season) plus one. All adds a Yr column.");
@@ -2194,7 +2197,7 @@
         if (cy !== 1 || rd !== "") h.clear(() => { S.dyYr = 1; S.dyRd = ""; save(); route(); });
       } else {
         const s = h.sec("Which season"); s.append(h.row(h.lbl("Season"), pillSelect(sy ? String(sy) : "All seasons", [[0, "All seasons"], ...[...SEASONS].reverse().map((v) => [v, String(v)])], sy, (v) => { S.dySeason = v; save(); route(); }, "Season")));
-        h.note(s, "One season lists that class alone; the sorted column is still coloured against the same career year in every class.");
+        h.note(s, "One season lists that class alone; the sorted column is still colored against the same career year in every class.");
         const m = h.sec("Minimum"), f = h.num("Min", mn, { min: 0, step: 10 }, (v) => { S.dyMin = Object.assign({}, S.dyMin, { [pos]: Math.max(0, Math.round(+v || 0)) }); save(); route(); }); f.append(munit); m.append(h.row(f));
         h.note(m, `${mdef} ${munit} by default${partial ? `, pro-rated for ${CUR} through week ${curM.through}` : ""}.`);
         if (sy || mn !== mdef) h.clear(() => { S.dySeason = 0; S.dyMin = Object.assign({}, S.dyMin, { [pos]: mdef }); save(); route(); });
@@ -2204,9 +2207,9 @@
     const extra = (cy !== 1) + (rd !== "") + (sy !== 0) + (mn !== mdef);
     const F = DY_FIND[pos], fbox = el("div", "findings"); if (F) { fbox.append(el("h3", null, "What carries into next season")); const ul = el("ul"); for (const [b, x] of F) { const li = el("li"); li.append(el("b", null, b + ": "), x); ul.append(li); } fbox.append(ul); }
     const lastFull = partial ? CUR - 1 : null;
-    const board = listFrame(main, { page: "dynasty", title: "Dynasty", sub: `${yrLab} · by ${kLab(k)}`,
+    const board = listFrame(main, { page: "classes", title: "Career years", sub: `${yrLab} · by ${kLab(k)}`,
       ctl: [filtersBtn(`${POS_WORD[pos]} filters`, extra), count(`${rows.length} ${pos}s · ${yrLab.toLowerCase()}${sy ? " · " + sy : " · every class"} · ${mn}+ ${munit}${partial ? ` (pro-rated for ${CUR} through week ${curM.through})` : ""}`, `${rows.length} ${pos}s`)],
-      about: [el("p", "note", `Every season by the player's year in the league, ${SEASONS[0]}–${CUR}: this year's rookies against every rookie class, second-year players against every second year. The sorted column is coloured against the same year in every class; Next season is what he did the year after. Tap a column name to sort, a name for his page on that season. Age is on 1 September; Draft is the round and overall pick. ${lastFull ? `Next season for a ${lastFull} row is ${CUR} so far (through week ${curM.through}). ` : ""}${pos === "RB" ? "PFR's charting (the elusive rating, broken tackles, yards after contact) starts in 2018. " : ""}Routes are dropbacks he was on the field for${curM.estRoutes ? `; ${CUR}'s are snap share × team dropbacks until nflverse publishes participation` : ""}.`)].concat(F ? [fbox] : []) });
+      about: [el("p", "note", `Every season by the player's year in the league, ${SEASONS[0]}–${CUR}: this year's rookies against every rookie class, second-year players against every second year. The sorted column is colored against the same year in every class; Next season is what he did the year after. Tap a column name to sort, a name for his page on that season. Age is on 1 September; Draft is the round and overall pick. ${lastFull ? `Next season for a ${lastFull} row is ${CUR} so far (through week ${curM.through}). ` : ""}${pos === "RB" ? "PFR's charting (the elusive rating, broken tackles, yards after contact) starts in 2018. " : ""}Routes are dropbacks he was on the field for${curM.estRoutes ? `; ${CUR}'s are snap share × team dropbacks until nflverse publishes participation` : ""}.`)].concat(F ? [fbox] : []) });
     const sortBy = (kk) => () => { const sd = Object.assign({}, S.dySort), dd = Object.assign({}, S.dyDir); if (k === kk) dd[pos] = -dir; else { sd[pos] = kk; const mm = kk.startsWith("n:") ? kk.slice(2) : kk; dd[pos] = kk === "pick" || kk === "age" ? 1 : kk === "y" || kk === "cy" ? -1 : METRIC[mm] && METRIC[mm].hib === 0 ? 1 : -1; } S.dySort = sd; S.dyDir = dd; save(); route(); };
     const c0 = (h, kk, t, cls) => ({ h, t, cls, onSort: kk ? sortBy(kk) : null, lit: kk === k });
     const groups = [{ cols: [{ h: "Rk", cls: "fz" }, { h: "Player", cls: "l fz2" }, c0("Season", "y")].concat(cy ? [] : [c0("Yr", "cy", "His year in the league that season")]).concat([{ h: "Tm" }, c0("Age", "age", "Age on 1 September of that season"), c0("Draft", "pick", "Round · overall pick; UDFA = undrafted")]), end: 1 }];
@@ -2291,7 +2294,7 @@
     const sb = (k) => () => { if (S.cSort === k) S.cDir = -(S.cDir || -1); else { S.cSort = k; S.cDir = -1; } save(); route(); };
     const shown = () => rows.filter((r) => !q0 || r.n.toLowerCase().includes(q0)).length;
     // the dropdown: the job and a name search (typing narrows the list in place, no redraw), then the minimum seasons
-    POP.spec = { page: "coaches", tabs: [["coaches", "Coaches"], ["minimum", "Minimum"], TABLE_TAB], keys: ["coachRole", "coachMin", "coachQ"], draw: (tab, h) => {
+    POP.spec = { page: "coaches", tabs: [["coaches", "Coaches"], ["minimum", "Minimum"]], keys: ["coachRole", "coachMin", "coachQ"], draw: (tab, h) => {
       if (tab === "coaches") {
         const s = h.sec("Which coaches"); s.append(h.seg([["hc", "Head coaches"], ["oc", "Coordinators"], ["all", "All staff"]], pick, (k) => { S.coachRole = k; save(); route(); }));
         h.note(s, "Head coaches and Coordinators average only the seasons in that job; All staff averages every season he was on the staff, position coach included.");
@@ -2318,7 +2321,7 @@
     for (const r of rows) {
       const teams = [...new Set(r.all.map((x) => x.tm))].join(", "), [vd, vp] = verdict(r.a), tag = el("span", "tag", vd), vc = td(null, "l"); paint(tag, vp); tag.classList.remove("heat"); vc.append(tag);
       const c = { n: td(String(r.a.n)), car: td(pc(r.a.car)), opp: td(pc(r.a.opp)), snp: td(pc(r.a.snp, 0)), gl: td(pc(r.a.gl, 0)), eff: td(num(r.a.eff, 2)), cow: td(String(r.a.cow)), com: td(String(r.a.com)), tgt: td(pc(r.a.tgt)) };
-      paint(c.car, carR(r.a.car)); c.car.classList.remove("heat"); paint(c[sortK], sortR(r.a[sortK]));   // Car% always coloured; the sorted column coloured and bold
+      paint(c.car, carR(r.a.car)); c.car.classList.remove("heat"); paint(c[sortK], sortR(r.a[sortK]));   // Car% always colored; the sorted column colored and bold
       const tr = t.addRow([cellLink(r.n, "#coach/" + encodeURIComponent(r.n), "l fz"), c.n, td(teams, "l"), td(catLine(r.all), "l"), vc, c.car, c.opp, c.snp, c.gl, c.eff, c.cow, c.com, c.tgt]);
       tr.dataset.k = r.n.toLowerCase(); if (q0 && !tr.dataset.k.includes(q0)) tr.hidden = true;
     }
@@ -2370,15 +2373,15 @@
       t.addRow([cellLink(String(r.y), `#team/${r.tm}/${r.y}`, "fz"), td(r.tm), job, hcc, playerCell(b1.n, b1.id), td(String(r.rb1g)), car, td(pc(r.rb1opp)), td(b1.snp == null ? "–" : Math.round(b1.snp) + "%"), td(r.rb1gl == null ? "–" : pc(r.rb1gl, 0)), td(num(f1, 2)),
                 b2 ? playerCell(b2.n, b2.id) : td("–"), td(pc(r.rb2car)), f2c, td(nxt), td(num(r.eff, 2)), td(pc(share(r.rbtgt, r.tmtgt)))]);
     }
-    main.append(t.box, findings(), el("p", "note", "Every season he was on an offensive staff, in whatever job. Car% is coloured against every team-season since 2016. An RB2's FP/Opp in red beat the lead back's; Next yr Car% shows whether he got more of the work the following season (his share of that team's RB carries over the whole season)."));
+    main.append(t.box, findings(), el("p", "note", "Every season he was on an offensive staff, in whatever job. Car% is colored against every team-season since 2016. An RB2's FP/Opp in red beat the lead back's; Next yr Car% shows whether he got more of the work the following season (his share of that team's RB carries over the whole season)."));
   }
 
   // ---------- Settings ----------
   // (23 Oct 2026, the football site in the baseball site's dress): one white card with three tabs across the top in the Filters-button
-  // dress — a tab is a link to #settings/<tab>, so Back works — the Appearance rows the baseball page has (colour scheme, light or dark,
+  // dress — a tab is a link to #settings/<tab>, so Back works — the Appearance rows the baseball page has (color scheme, light or dark,
   // layout, tables, font, site default; no wOBA scale or sync here, they're baseball's), the stat glossary from METRIC by position, and a
-  // paragraph per page under How this page works. themes.js (window.FB_THEMES / FB_TABLES) holds the schemes and the device's picks.
-  const SET_TABS = [["glossary", "Stat glossary"], ["appearance", "Appearance"], ["key", "Colour key"], ["how", "How this page works"]];
+  // paragraph per page under How this page works. themes.js (window.FB_THEMES) holds the schemes and the device's picks.
+  const SET_TABS = [["glossary", "Stat glossary"], ["appearance", "Appearance"], ["how", "How this page works"]];
   // a line for the counting stats METRIC leaves without a tooltip
   const GLOSS_X = { g: "Games played", tgt: "Targets", rec: "Receptions", ryd: "Receiving yards", rtd: "Receiving touchdowns", car: "Carries", ruyd: "Rushing yards", rutd: "Rushing touchdowns",
     att: "Pass attempts", cmpp: "Completion percentage", pyd: "Passing yards", ptd: "Passing touchdowns", int: "Interceptions thrown", rzc: "Carries inside the 20", ypr: "Yards per reception", ypc: "Yards per carry",
@@ -2397,8 +2400,8 @@
       lead("Stat glossary", "Every stat the lists and the player page carry, in the lists' order — receivers and tight ends first, then backs, then quarterbacks.");
       for (const [pos, word] of [["WR", "Receivers and tight ends"], ["RB", "Running backs"], ["QB", "Quarterbacks"]]) body.append(el("h3", "sgh", word), glossary(pos));
       const f = el("div", "gcredit"); f.append(el("p", "note", `nflverse play-by-play, participation, snap counts and Next Gen Stats ${SEASONS[0]}–${CUR}; PFR's charting; FTN Data's charting via nflverse (CC BY-SA 4.0). PPR scoring throughout; every percentile is against the position's qualifiers that season.`)); body.append(f);
-    } else if (tab === "key") { lead("Colour key", "What the colours on every table and bar mean."); body.append(colourKey()); }
-    else { lead("How this page works", "What each page shows and where the numbers come from."); body.append(howTo()); }
+    }
+    else { lead("How this page works", "What each page shows and where the numbers come from."); body.append(howTo(), el("h3", "sgh", "What the colors mean"), colorKey()); }
     const stamp = el("p", "sstamp", `${CUR} season`); box.append(stamp);
     ensure(CUR).then((D) => { const w = D.meta && D.meta.through; stamp.textContent = w && w < 18 ? `Through week ${w} · ${CUR}` : `${CUR} season`; }).catch(() => {});
     main.append(box);
@@ -2418,7 +2421,7 @@
     const T = window.FB_THEMES;
     if (!T) { box.append(el("p", "note", "themes.js didn't load, so there is nothing to pick here.")); return; }
     const cur = T.current();
-    const head = el("div", "ahd"); head.append(el("h2", "ahead", "Appearance"), el("p", "hublead", "Colours, type and layout. Each device follows the baseball site's choices on it (or the site default) until you pick something here; the phone app and Safari count as separate devices."));
+    const head = el("div", "ahd"); head.append(el("h2", "ahead", "Appearance"), el("p", "hublead", "Colors, type and layout. Each device follows the baseball site's choices on it (or the site default) until you pick something here; the phone app and Safari count as separate devices."));
     box.append(head);
     const row = (title, note, ...ctl) => { const r = el("section", "aset"), l = el("div", "alab"), c = el("div", "actl"); l.append(el("h3", null, title)); if (note) l.append(el("p", null, note)); c.append(...ctl); r.append(l, c); box.append(r); return c; };
     const segOf = (label, opts, on, pick) => {
@@ -2426,40 +2429,24 @@
       for (const [v, l] of opts) { const b = el("button", "segbtn", l); b.type = "button"; b.setAttribute("aria-pressed", String(v === on)); b.addEventListener("click", () => pick(v)); seg.append(b); }
       return seg;
     };
-    // colour schemes: a swatch each (the banner with the site's name, then its colours), the blurb on hover; the name in the scheme's ink on
-    // its band unless the two are the same colour (Warm's are), then white or near-black, whichever reads
+    // color schemes: a swatch each (the banner with the site's name, then its colors), the blurb on hover; the name in the scheme's ink on
+    // its band unless the two are the same color (Warm's are), then white or near-black, whichever reads
     const lumOf = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return null; const v = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
-    const contrastOf = (a, b) => { const x = lumOf(a), y = lumOf(b); return x == null || y == null ? 21 : (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    const inkOn = (bg, ink) => (contrastOf(bg, ink) >= 1.5 ? ink : contrastOf(bg, "#ffffff") >= contrastOf(bg, "#141414") ? "#ffffff" : "#141414");
     const sg = el("div", "schemes");
     for (const [id, sc] of Object.entries(T.schemes)) {
       const L = sc.light, b = el("button", "scheme"); b.type = "button"; b.title = sc.blurb || ""; b.setAttribute("aria-pressed", String(id === cur.scheme));
-      const bar = el("div", "spv-bar"); bar.style.background = L["accent-2"]; bar.style.borderBottom = `3px solid ${L.rule}`;
-      const word = el("span", "spv-word", "Sean's Football"); word.style.color = inkOn(L["accent-2"], L["accent-2-ink"]); bar.append(word);
+      const bar = el("div", "spv-bar"); bar.style.background = "#fff"; b.dataset.k = id; b.classList.add("uniopt");
+      const word = el("span", "spv-word", "Sean's Football"); word.style.color = L.ink; bar.append(word);
       const dots = el("div", "spv-dots");
       for (const c of [L.rule, L["accent-2"], L.btn || L["accent-2"], L.pop || L["accent-2-text"]]) { const i = el("i"); i.style.background = c; dots.append(i); }
       b.append(bar, dots, el("span", "sname", sc.name));
       b.addEventListener("click", () => { T.set({ scheme: id }); route(); });
       sg.append(b);
     }
-    row("Colour scheme", "The site's colours. The percentile colours (blue cold, red hot) are the same in every scheme.", sg);
+    row("Color scheme", "The site's colors. The percentile colors (blue cold, red hot) are the same in every scheme.", sg);
     row("Light or dark", null, segOf("Light or dark", [["system", "Match device"], ["light", "Light"], ["dark", "Dark"]], cur.theme, (v) => { T.set({ theme: v }); route(); }));
     row("Layout", "Auto gives a phone the compact layout; Desktop on a phone shows the full layout zoomed out.",
       segOf("Layout", [["auto", "Auto"], ["mobile", "Mobile"], ["desktop", "Desktop"]], T.viewPref(), (v) => { T.setView(v); route(); }));
-    if (window.FB_TABLES) row("Tables", "Baseball-Reference: 12px type, compact 23px rows. Classic: the larger type with column names the size of the numbers, roomier rows.",
-      segOf("Tables", [["bref", "Baseball-Reference"], ["classic", "Classic"]], window.FB_TABLES.get(), (v) => { window.FB_TABLES.set(v); route(); }));
-    // type: one card per font, set in that font
-    T.preloadFonts();
-    const fg = el("div", "fonts");
-    for (const [id, f] of Object.entries(T.fonts)) {
-      const b = el("button", "fontcard"); b.type = "button"; b.title = f.blurb || ""; b.setAttribute("aria-pressed", String(id === cur.font));
-      const h = el("span", "ffname", f.name); h.style.fontFamily = f.display;
-      const bd = el("span", "fbody", "Ja'Marr Chase · 2.84 YPRR · 22.1 FP/G"); bd.style.fontFamily = f.body;
-      b.append(h, bd);
-      b.addEventListener("click", () => { T.set({ font: id }); route(); });
-      fg.append(b);
-    }
-    row("Font", null, fg);
     // the site default: what every device shows until it picks its own (inline in themes.js — this site has no defaults.js)
     const d = T.defaults, own = T.hasOwn(), def = el("div", "sitedef");
     def.append(el("span", null, `${T.schemes[d.scheme] ? T.schemes[d.scheme].name : d.scheme} · ${T.fonts[d.font] ? T.fonts[d.font].name : d.font} · ${d.theme === "system" ? "match device" : d.theme} · ${d.view === "auto" ? "auto layout" : d.view}`));
@@ -2467,53 +2454,213 @@
     if (own) { const b = el("button", "btn btn-quiet", "Follow the site default"); b.type = "button"; b.addEventListener("click", () => { T.useDefaults(); route(); }); def.append(b); }
     row("Site default", "What a device shows before you pick anything on it.", def);
   }
-  // the colour key: the one scale every heat-mapped cell, pill and bar shares, and what else is coloured
-  function colourKey() {
+  // the color key: the one scale every heat-mapped cell, pill and bar shares, and what else is colored
+  function colorKey() {
     const b = el("div", "prose");
     const key = el("div"), scale = el("span", "scale"); [5, 25, 50, 75, 95].forEach((p) => { const i = el("i"); paint(i, p); scale.append(i); });
-    key.append("Percentiles run 0–100 within the position's qualifiers that season", scale, "blue is cold, red is hot — Savant's scale, the same in every colour scheme. Stats where lower is better (drops, contested targets, stuffed carries, interceptions) are flipped so 100 is always the best.");
+    key.append("Percentiles run 0–100 within the position's qualifiers that season", scale, "blue is cold, red is hot — Savant's scale, the same in every color scheme. Stats where lower is better (drops, contested targets, stuffed carries, interceptions) are flipped so 100 is always the best.");
     b.append(key);
     for (const html of [
-      `<b>On a list</b> — the sorted column is filled with each player's percentile colour (Table format ▸ Heat map colours every column; Numbers shows the percentiles themselves). A value in <b><i>bold italic</i></b> is the best among the qualifiers. Teams colours every cell by the team's rank among the 32; Backfields and Coaches colour Car% red for the most bell-cow backfields and blue for the most shared, and an <b style="color:var(--red)">RB2 in red</b> out-produced his lead back per touch.`,
-      `<b>On his page</b> — each bar runs to his percentile in its colour, the bubble carrying the number; FP / G and xFP / G on the band are pills in the same colour. In the xFP build-up His is coloured by where he stands among the qualifiers on that step and ± red lifts his points, blue costs them; the yellow cell is his expected points per game.`,
+      `<b>On a list</b> — the sorted column is filled with each player's percentile color (Table format ▸ Heat map colors every column; Numbers shows the percentiles themselves). A value in <b><i>bold italic</i></b> is the best among the qualifiers. Teams colors every cell by the team's rank among the 32; Backfields and Coaches color Car% red for the most bell-cow backfields and blue for the most shared, and an <b style="color:var(--red)">RB2 in red</b> out-produced his lead back per touch.`,
+      `<b>On his page</b> — each bar runs to his percentile in its color, the bubble carrying the number; FP / G and xFP / G on the band are pills in the same color. In the xFP build-up His is colored by where he stands among the qualifiers on that step and ± red lifts his points, blue costs them; the yellow cell is his expected points per game.`,
       `<b>Role Watch</b> — vs drafts runs blue to red by how far his projected share sits under or over what the drafts expected; <b style="color:var(--red)">More work</b> marks a share 10+ points over for a back, 4+ for a receiver.`,
     ]) b.append(Object.assign(el("div"), { innerHTML: html }));
     return b;
   }
   function howTo() {
     const b = el("div", "prose");
-    b.append(Object.assign(el("div"), { innerHTML: "Click a column name to sort by it; click a name for his page (a popup over the list, with a × to close it). The colours are explained under <b>Colour key</b>." }));
+    b.append(Object.assign(el("div"), { innerHTML: "Click a column name to sort by it; click a name for his page (a popup over the list, with a × to close it). The colors are explained at the end." }));
     for (const html of [
-      `<b>Leaders</b> — WR / TE / RB / QB for any season since ${SEASONS[0]}: Basic, Usage, Weighted opportunity, Efficiency, Separation, Skills and Fantasy groups, the sorted column coloured by its percentile among the position's qualifiers (receivers and tight ends with 200 routes or 40 targets, backs with 90 carries + targets, quarterbacks with 200 dropbacks — scaled by weeks played in a season in progress), a Qualified avg row at the foot. Qualified only lists just them.`,
+      `<b>Leaders</b> — WR / TE / RB / QB for any season since ${SEASONS[0]}: Basic, Usage, Weighted opportunity, Efficiency, Separation, Skills and Fantasy groups, the sorted column colored by its percentile among the position's qualifiers (receivers and tight ends with 200 routes or 40 targets, backs with 90 carries + targets, quarterbacks with 200 dropbacks — scaled by weeks played in a season in progress), a Qualified avg row at the foot. Qualified only lists just them.`,
       `<b>A player's page</b> — the band with his bio and FP / G · xFP / G · FPOE / G, percentile bars by section against his position's qualifiers, the <b>xFP build-up</b> (the league's per-game expected points with his routes, targets per route, points per target and rushing swapped in one at a time, then touchdown luck and the rest to his real points), a game log, a Backfield tab for a back, and his season table with each year's head coach and coordinator.`,
       `<b>xFP</b> — expected PPR points: every target priced by its air yards, field position, down and distance, location and formation, every carry by field position, down, distance and gap, by what a play like it scores; fitted on every other season and anchored so each season's xFP sums to its real points. FPOE is points over expected, TDOE touchdowns over expected. Skills like separation, broken tackles and yards after contact are shown with how well they repeat and what they're worth, but stay out of xFP, which prices the opportunity.`,
-      `<b>Teams</b> — each offense's xFP / G, FP / G and +/− by position (QB, RB, WR, TE, and all four) for a season or its last 4 or 8 games, each cell coloured by its rank among the 32. A traded player counts for the team he played for that week; a QB's xFP is his passing and rushing xFP, every attempt and carry priced (a season built before 6 Nov 2026 used his actual passing points).`,
+      `<b>Teams</b> — each offense's xFP / G, FP / G and +/− by position (QB, RB, WR, TE, and all four) for a season or its last 4 or 8 games, each cell colored by its rank among the 32. A traded player counts for the team he played for that week; a QB's xFP is his passing and rushing xFP, every attempt and carry priced (a season built before 6 Nov 2026 used his actual passing points).`,
       `<b>Role Watch</b> — every back, receiver and tight end's share of his team's work in the games he played (a back's carries + targets, a receiver's targets) against what the drafts expected, after any week since 2017. <b>More work</b> marks a projected rest-of-season share 10+ points over the drafts' for a back, 4+ for a receiver — a weekly read, since most backfield turns are an injury or a benching ahead of him.`,
       `<b>Trends</b> — each player's snap, route, target (and a back's carry and opportunity) shares in his last three games against his games before them, and his projected next four, weighted by what held up 2017-25: playing time follows the last three games, target share weighs both. Rising / Falling marks a real move. A player's Usage trend tab draws it week by week.`,
       `<b>Projections</b> — each player's projected PPR points a game for the rest of the season, from his points and expected points so far and lately, last season, his team's Vegas total and his schedule, fitted on 2016-25 with each season held out; it misses by about 3 points a game, 7-14% less than his FP / G to date.`,
       `<b>Schedule</b> — each offense's remaining opponents by position (and weeks 15-17), and each defense's points allowed by position against what those offenses usually score, shrunk heavily: a defense's matchup is mostly noise (r .15-.21 from one part of a season to the next).`,
       `<b>Backfields</b> — every team's lead back's share of the carries, opportunities, snaps and goal-line carries in the games he played (so an injury doesn't read as a committee), the RB2, backs used, the backs' share of targets, and FP per opportunity for both — the RB2 in red when he out-produced the lead back per touch. A team opens its week-by-week split.`,
       `<b>Coaches</b> — every coach on an offensive staff since 2016, by how his teams split running back work in the seasons he was there: <b>Bell cow</b> when his lead backs averaged 68%+ of the RB carries in their games, <b>Committee</b> under 60%. Head coaches, coordinators or the whole staff; a coach's page lists every stint and season. Tested before building on it: what follows a coach to a new team is the RB share of targets — the lead back's share is the room, not the staff.`,
-      `<b>Dynasty</b> — every season laid out by the player's year in the league (rookies, year 2 …), by position, draft round and class; the sorted column is coloured against the same career year in every class since ${SEASONS[0]}, with what he did the next season beside it.`,
-      `<b>Settings ▸ Appearance</b> — the colour scheme, light or dark, the layout, the tables' dress and the font, each kept on this device until you change it. The baseball site's settings are its own.`,
+      `<b>Redraft</b> and <b>Dynasty</b> — what players trade for, by FantasyCalc's values from trades in real leagues: 12 teams, PPR, one quarterback or superflex (League), with the 30-day change, the experts' consensus and what each player has scored this season. Dynasty has the rookie picks too.`,
+      `<b>Prospects</b> — the next draft's quarterbacks, backs, receivers and tight ends off ESPN's board, and every class since 2013 with what it did in the NFL. Proj is the best season a player projects to in his first three; Grade is his college production alone. A drafted player has a College tab on his page.`,
+      `<b>Career years</b> (under Dynasty) — every season laid out by the player's year in the league (rookies, year 2 …), by position, draft round and class; the sorted column is colored against the same career year in every class since ${SEASONS[0]}, with what he did the next season beside it.`,
+      `<b>Settings ▸ Appearance</b> — the color scheme, light or dark and the layout, each kept on this device until you change it. The baseball site's settings are its own.`,
     ]) b.append(Object.assign(el("div"), { innerHTML: html }));
     return b;
   }
 
+  // ---------- Redraft and Dynasty rankings (1 Jan 2027) ----------
+  // what players trade for: FantasyCalc's values, worked out from trades in real leagues (tools/build_values.py → data/values.js), one
+  // quarterback or superflex, beside the experts' rank and what the site has him scoring. KeepTradeCut's own numbers may not be shown anywhere else
+  const vqb = () => (S.vqb === 2 ? 2 : 1);
+  const V_POS = [["ALL", "Everyone"], ["QB", "Quarterbacks"], ["RB", "Running backs"], ["WR", "Receivers"], ["TE", "Tight ends"], ["ROOK", "Rookies"], ["PICK", "Draft picks"]];
+  const inVPos = (x, k) => (k === "ALL" ? true : k === "ROOK" ? x.y === 0 && x.p !== "PICK" : x.p === k);
+  const pagerBar = (page, pages, size, go, resize) => {
+    const bar = el("div", "pagebar phbot"); bar.id = "pagerbot"; bar.append(pageNav(page, pages, go));
+    const ps = el("label", "field psize phsize"), sel = el("select"); sel.setAttribute("aria-label", "Per page");
+    for (const [v, lab] of [[25, "25"], [50, "50"], [100, "100"], [0, "All"]]) { const o = el("option", null, lab); o.value = v; if (v === size) o.selected = true; sel.append(o); }
+    sel.addEventListener("change", () => resize(+sel.value)); ps.append(el("span", null, "Per page"), sel); bar.append(ps); return bar;
+  };
+  async function values(main, dyn) {
+    const [D] = await Promise.all([ensure(CUR), loadScript("data/values.js")]), V = window.FB_VALUES, q = vqb(), pg = dyn ? "dynasty" : "redraft", mob = isMobile();
+    const key = (dyn ? "dyn" : "red") + q, opts = dyn ? V_POS : V_POS.filter((x) => x[0] !== "PICK"), pos = opts.some((x) => x[0] === S.vPos) ? S.vPos : "ALL", nq = norm(S.vQ || "").trim();
+    const byId = new Map(D.players.map((p) => [p.id, p])), other = new Map(V[(dyn ? "red" : "dyn") + q].map((x) => [x.id || x.n, x.v])), cnt = {};
+    const all = V[key].map((x, i) => { const p = x.id ? byId.get(x.id) : null, m = p ? M(p) : null; cnt[x.p] = (cnt[x.p] || 0) + 1; return { x, p, r: i + 1, pr: cnt[x.p], m, o: other.get(x.id || x.n) }; });
+    const one = ["QB", "RB", "WR", "TE"].includes(pos), day = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });   // the tiers are by position, so their lines show with one picked
+    const has = all.some((a) => a.x.e), K = { v: (a) => a.x.v, d: (a) => a.x.d, a: (a) => a.x.a, e: (a) => a.x.e, g: (a) => (a.x.e ? a.x.e - a.r : null), fpg: (a) => a.m && a.m.fpg, xfpg: (a) => a.m && a.m.xfpg, o: (a) => a.o };
+    const k = K[S.vSort] ? S.vSort : "v", dir = S.vDir || -1;
+    const rows = all.filter((a) => inVPos(a.x, pos) && (!nq || norm(a.x.n).includes(nq))).sort((a, b) => { const x = K[k](a), y = K[k](b); if (x == null) return 1; if (y == null) return -1; return dir * (x - y) || a.r - b.r; });
+    const size = lbSize(), n = rows.length, pages = size ? Math.max(1, Math.ceil(n / size)) : 1, page = Math.min(Math.max(1, +S.vPage || 1), pages), from = size ? (page - 1) * size : 0, to = size ? Math.min(n, from + size) : n;
+    const redo = (o) => { Object.assign(S, { vPage: 1 }, o); save(); route(); };
+    main.textContent = "";
+    POP.spec = { page: pg, tabs: [["position", "Position"], ["league", "League"]], keys: ["vPos", "vqb", "vQ", "vSort", "vDir"], draw: (tab, h) => {
+      if (tab === "position") {
+        const s = h.sec("Player"), lab = el("label", "search"), i = el("input"); i.type = "search"; i.placeholder = "Search name"; i.value = S.vQ || ""; i.setAttribute("aria-label", "Search name"); lab.append(i); s.append(h.row(lab));
+        i.addEventListener("input", () => { S.vQ = i.value; S.vPage = 1; save(); POP.focus = ".search input"; route(); });
+        const s2 = h.sec("Position"), gr = el("div", "posgrid");
+        for (const [v, name] of opts) { const l = el("label", "poschk" + (v === pos ? " on" : "")), c = el("input"); c.type = "radio"; c.name = "vpos"; c.checked = v === pos; c.addEventListener("change", () => redo({ vPos: v })); l.append(c, el("span", "pname", name), el("span", "pcount", String(all.filter((a) => inVPos(a.x, v)).length))); gr.append(l); }
+        s2.append(gr); if (S.vQ || pos !== "ALL") h.clear(() => redo({ vQ: "", vPos: "ALL" }));
+      } else {
+        const s = h.sec("Quarterbacks"); s.append(h.seg([[1, "One quarterback"], [2, "Superflex"]], q, (v) => redo({ vqb: v })));
+        h.note(s, "Values are for a 12-team PPR league. Superflex is a league where a second quarterback can start; the redraft and dynasty rankings share the pick.");
+      }
+    } };
+    const sortBy = (kk) => () => { if (k === kk) S.vDir = -dir; else { S.vSort = kk; S.vDir = kk === "a" || kk === "e" ? 1 : -1; } redo({}); };
+    const board = listFrame(main, { page: pg, title: dyn ? "Dynasty rankings" : "Redraft rankings", sub: `by ${{ v: "value", d: "30-day change", a: "age", e: "expert rank", g: "market against experts", fpg: "FP/G", xfpg: "xFP/G", o: dyn ? "redraft value" : "dynasty value" }[k]}`,
+      ctl: [filtersBtn("Filters"), count(`${n ? from + 1 : 0}–${to} of ${n} · ${q === 2 ? "superflex" : "one quarterback"} · ${day(V.meta.at)}`, `${n ? from + 1 : 0}–${to} of ${n} · ${q === 2 ? "Superflex" : "1QB"}`)],
+      about: `${dyn ? "What a player or a pick is worth in a dynasty league" : "What a player is worth for the rest of this season"}: FantasyCalc's values, worked out from trades made in real leagues (fantasycalc.com), 12 teams, PPR, as of ${day(V.meta.at)}. 30 days is how much the value has moved in a month. ${has ? "Experts is his place in FantasyPros' consensus (collected by DynastyProcess); vs experts is how many spots the market has him over (+) or under (−) it. " : ""}FP/G and xFP/G are this season's. With one position picked, a heavier line closes each tier.` });
+    const col = (h, kk, t, cls) => ({ h, t, cls, onSort: kk ? sortBy(kk) : null, lit: kk === k });
+    const head = [{ h: "Rk", cls: "fz" }, { h: "Player", cls: "l fz2" }, col("Value", "v", "FantasyCalc's trade value"), { h: "Pos", t: "His rank at the position" }, { h: "Tm" }, col("Age", "a"), col("30 days", "d", "How much the value has moved in 30 days"),
+      ...(has ? [col("Experts", "e", "FantasyPros' consensus rank"), col("vs exp", "g", "Spots the market has him over (+) or under (−) the experts")] : []), col("FP/G", "fpg", `${CUR} PPR points a game`), col("xFP/G", "xfpg", `${CUR} expected points a game`), col(dyn ? "Redraft" : "Dynasty", "o", `His ${dyn ? "redraft" : "dynasty"} value`)];
+    const t = table([{ cols: head }], { front: false }), box = boxOf(t, [key, pos, page, size, k, dir, nq].join(":")); box.classList.add("lbfit");
+    const ranks = { v: ranker(all.map(K.v)), d: ranker(all.map(K.d)), a: ranker(all.map(K.a), false), e: ranker(all.map(K.e), false), g: ranker(all.map(K.g)), fpg: ranker(all.map(K.fpg)), xfpg: ranker(all.map(K.xfpg)), o: ranker(all.map(K.o)) };
+    rows.slice(from, to).forEach((a, i, L) => {
+      const x = a.x, c = (kk, txt, cls) => { const e = td(txt, cls); if (kk === k) paint(e, ranks[kk](K[kk](a))); return e; }, mv = (v) => (v == null ? "–" : v > 0 ? "+" + v.toLocaleString("en-US") : v < 0 ? "−" + Math.abs(v).toLocaleString("en-US") : "0"), ud = (v) => (v > 0 ? "up" : v < 0 ? "down" : "");
+      const cells = [td(String(a.r), "fz rk"), x.id && IDX[x.id] ? playerCell(x.n, x.id, "l fz2") : td(x.n, "l fz2"), c("v", x.v.toLocaleString("en-US")), td(x.p === "PICK" ? "Pick" : x.p + a.pr, "c"), td(x.t || "", "c"), c("a", x.a ? num(x.a) : ""), c("d", mv(x.d), ud(x.d)),
+        ...(has ? [c("e", x.e ? String(x.e) : ""), c("g", x.e ? mv(x.e - a.r) : "", x.e ? ud(x.e - a.r) : "")] : []), c("fpg", a.m ? num(a.m.fpg) : ""), c("xfpg", a.m ? num(a.m.xfpg) : ""), c("o", a.o ? a.o.toLocaleString("en-US") : "")];
+      const tr = t.addRow(cells, one && k === "v" && dir < 0 && L[i + 1] && L[i + 1].x.k !== x.k ? "tier" : ""); if (x.id && IDX[x.id]) rowPop(tr, x.id);
+    });
+    if (!n) t.addRow([td(""), td("Nobody by that name.", "l fz2"), ...head.slice(2).map(() => td(""))]);
+    box.append(pagerBar(page, pages, size, (p) => { S.vPage = p; save(); route(); }, (v) => { S.lbSize = v; redo({}); })); board.append(box); keepBox(box); freeze(t);
+    if (POP.open) { popBody(); placePop(); }
+  }
+
+  // ---------- College prospects (1 Jan 2027; tools/build_prospects.py → data/prospects.js) ----------
+  // every quarterback, back, receiver and tight end drafted since 2013 with his college seasons and what he did in the NFL, and the next class
+  // off ESPN's board. gr = his college production among everyone drafted at his position; pj = the best season he projects to in his first three
+  let PROS = null;
+  const prosMap = () => { if (!PROS && window.FB_PROSPECTS) PROS = new Map(window.FB_PROSPECTS.p.map((p) => [p.id || p.n, p])); return PROS; };
+  const prospectOf = (id) => { const m = prosMap(); return (m && m.get(id)) || null; };
+  const schoolOf = (p) => (p.s.length ? p.s[p.s.length - 1][1] : "");
+  const pjRank = {}; const pjPct = (pos, v) => { const P = window.FB_PROSPECTS; return (pjRank[pos] = pjRank[pos] || ranker(P.p.filter((x) => x.p === pos && x.c < P.meta.next).map((x) => x.pj)))(v); };
+  const yPct = {}; const nflPct = (pos, v) => { const P = window.FB_PROSPECTS; return (yPct[pos] = yPct[pos] || ranker(P.p.filter((x) => x.p === pos && x.y).flatMap((x) => x.y.filter((z) => z))))(v); };
+  const fFmt = (def, v) => (v == null ? "–" : v.toFixed(def[3]) + (def[4] ? "%" : ""));
+  async function prospects(main) {
+    await loadScript("data/prospects.js"); const P = window.FB_PROSPECTS, next = P.meta.next, mob = isMobile();
+    const cls = S.pcClass && S.pcClass >= P.meta.first && S.pcClass <= next ? S.pcClass : next, pos = ["QB", "RB", "WR", "TE"].includes(S.pcPos) ? S.pcPos : "ALL", fut = cls === next, defs = pos === "ALL" ? [] : P.meta.f[pos];
+    const where = (p) => p.pk || p.rk, K = { pj: (p) => p.pj, gr: (p) => p.gr, pk: where, y0: (p) => p.y && p.y[0], y1: (p) => p.y && p.y[1], y2: (p) => p.y && p.y[2] };
+    defs.forEach((d, i) => { K["f" + i] = (p) => p.f[i][0]; });
+    const k = K[S.pcSort] && (fut ? !/^y/.test(S.pcSort) : true) ? S.pcSort : "pj", hib = k === "pk" ? false : k[0] === "f" ? !!defs[+k.slice(1)][5] : true, dir = S.pcDir && S.pcSort === k ? S.pcDir : hib ? -1 : 1;
+    const rows = P.p.filter((p) => p.c === cls && (pos === "ALL" || p.p === pos)).sort((a, b) => { const x = K[k](a), y = K[k](b); if (x == null) return 1; if (y == null) return -1; return dir * (x - y) || where(a) - where(b); });
+    const redo = (o) => { Object.assign(S, o); save(); route(); }; main.textContent = "";
+    const classes_ = []; for (let y = next; y >= P.meta.first; y--) classes_.push([y, `${y} class`]);
+    POP.spec = { page: "prospects", tabs: [["position", "Position"], ["class", "Draft class"]], keys: ["pcPos", "pcClass", "pcSort", "pcDir"], draw: (tab, h) => {
+      if (tab === "position") { const s = h.sec("Position"); s.append(h.seg([["ALL", "Everyone"], ["QB", "QB"], ["RB", "RB"], ["WR", "WR"], ["TE", "TE"]], pos, (v) => redo({ pcPos: v, pcSort: "pj", pcDir: 0 }))); h.note(s, "One position adds its college numbers to the table."); if (pos !== "ALL") h.clear(() => redo({ pcPos: "ALL", pcSort: "pj", pcDir: 0 })); }
+      else { const s = h.sec("Draft class"); s.append(h.row(h.lbl("Class"), pillSelect(`${cls} class`, classes_, cls, (v) => redo({ pcClass: v, pcSort: "pj", pcDir: 0 }), "Draft class"))); h.note(s, `The ${next} class is ESPN's draft board. An older one is everybody drafted at the four positions, with his first three NFL seasons.`); if (!fut) h.clear(() => redo({ pcClass: next })); }
+    } };
+    const st = P.meta.study, avg = (q) => (Object.values(st).reduce((a, x) => a + x[q] * x.n, 0) / Object.values(st).reduce((a, x) => a + x.n, 0)).toFixed(2);
+    const board = listFrame(main, { page: "prospects", title: "Prospects", sub: `by ${k === "pj" ? "projection" : k === "gr" ? "college grade" : k === "pk" ? (fut ? "ESPN's board" : "pick") : k[0] === "y" ? `NFL year ${+k[1] + 1}` : defs[+k.slice(1)][1]}`,
+      ctl: [filtersBtn("Filters"), count(`${rows.length} ${pos === "ALL" ? "players" : pos + "s"} · ${cls} class`, `${rows.length} ${pos === "ALL" ? "players" : pos + "s"} · ${cls} class`)],
+      about: [el("p", "note", `Proj is the PPR points a game of the best season he projects to in his first three NFL years, from his college production, his size and ${fut ? "his place on ESPN's board, standing in for the pick he hasn't got yet" : "where he was picked"}. Grade is his college production alone, 0 to 100 among everyone drafted at his position since ${P.meta.first}.`),
+        el("p", "note", `How much to trust it: on classes the numbers hadn't seen, the projection matched what happened at r ${avg("proj")}, draft position by itself at ${avg("pick")} and the college grade at ${avg("grade")}. Where a player is drafted says nearly all of it, so read the grade as a description of his college career, not a forecast. Opponents aren't adjusted for. College box scores are ESPN's (by way of sportsdataverse).`)] });
+    const sortBy = (kk) => () => redo(k === kk ? { pcSort: kk, pcDir: -dir } : { pcSort: kk, pcDir: 0 }), col = (h, kk, t) => ({ h, t, onSort: kk ? sortBy(kk) : null, lit: kk === k });
+    const head = [{ h: "Rk", cls: "fz" }, { h: "Player", cls: "l fz2" }, col("Proj", "pj", "Best season in his first three, PPR points a game"), col("Grade", "gr", "College production, 0-100 among the drafted"), { h: "Pos" }, { h: "School", cls: "l sch" }, col(fut ? "ESPN" : "Pick", "pk", fut ? "His place on ESPN's draft board, every position" : "Overall pick"),
+      ...(fut ? [] : [{ h: "Tm" }, col("Yr 1", "y0", "PPR points a game, his first NFL season"), col("Yr 2", "y1"), col("Yr 3", "y2")]), ...defs.map((d, i) => col(d[1], "f" + i, d[2])), { h: "Closest past prospect", cls: "l" }];
+    const t = table([{ cols: head }], { front: false }), box = boxOf(t, ["pc", cls, pos, k, dir].join(":")); box.classList.add("lbfit"); const m = prosMap();
+    rows.forEach((p, i) => {
+      const c = (kk, txt, pv) => { const e = td(txt); if (kk === k && pv != null) paint(e, pv); return e; }, cm = m.get(p.cm[0][0]), nx = (j) => (p.y[j] == null ? "" : num(p.y[j]));
+      rowPop(t.addRow([td(String(i + 1), "fz rk"), playerCell(p.n, p.id, "l fz2"), c("pj", num(p.pj), pjPct(p.p, p.pj)), c("gr", String(p.gr), p.gr), td(p.p, "c"), td(schoolOf(p), "l"), c("pk", String(where(p)), 100 - Math.min(99, where(p) * 0.45)),
+        ...(fut ? [] : [td(p.tm, "c"), c("y0", nx(0), nflPct(p.p, p.y[0])), c("y1", nx(1), nflPct(p.p, p.y[1])), c("y2", nx(2), nflPct(p.p, p.y[2]))]), ...defs.map((d, j) => c("f" + j, fFmt(d, p.f[j][0]), p.f[j][1])), td(cm ? `${cm.n} '${String(cm.c).slice(2)}` : "", "l")]), p.id);
+    });
+    board.append(box); keepBox(box); freeze(t);
+    if (POP.open) { popBody(); placePop(); }
+  }
+  // his college page: the seasons, the bars against everyone drafted at his position, the players of the past most like him
+  function collegeTab(host, p) {
+    const P = window.FB_PROSPECTS, QB = p.p === "QB", defs = P.meta.f[p.p], m = prosMap();
+    const c = card("College", schoolOf(p)); host.append(c);
+    const recv = { name: "Receiving", end: 1, cols: [{ h: "Rec" }, { h: "Yds" }, { h: "TD" }] }, rush = { name: "Rushing", end: 1, cols: [{ h: "Car" }, { h: "Yds" }, { h: "TD" }] }, pass = { name: "Passing", end: 1, cols: [{ h: "Cmp" }, { h: "Att" }, { h: "Yds" }, { h: "TD" }, { h: "INT" }] };
+    const order = QB ? [pass, rush] : p.p === "RB" ? [rush, recv] : [recv, rush], share = QB ? [] : [{ end: 1, cols: [{ h: p.p === "RB" ? "Yds share" : "Dominator", t: p.p === "RB" ? "His share of his team's rushing and receiving yards" : "His share of his team's receiving yards and touchdowns" }] }];
+    const t = table([{ end: 1, cols: [{ h: "Season", cls: "fz" }, { h: "School", cls: "l" }, { h: "G" }] }, ...order, ...share], { front: false });
+    const pick = (a) => { const r = [a[3], a[4], a[5]], u = [a[6], a[7], a[8]], q = a.slice(9, 14); return (QB ? [...q, ...u] : p.p === "RB" ? [...u, ...r] : [...r, ...u]).map((v) => td(v.toLocaleString("en-US"))); };
+    for (const a of p.s) t.addRow([td(String(a[0]), "fz"), td(a[1], "l"), td(String(a[2])), ...pick(a), ...(QB ? [] : [td(a[14] == null ? "–" : pc(a[14]))])]);
+    const T = p.s.reduce((z, a) => z.map((v, i) => v + (i > 1 && i < 14 ? a[i] : 0)), Array(15).fill(0)); t.addRow([td("Total", "fz"), td(""), td(String(T[2])), ...pick(T), ...(QB ? [] : [td("")])], "tot first");
+    c.append(t.box);
+    host.append(el("h3", "pcthd", `College ${p.p} Percentiles`));
+    const rows = defs.map((d, i) => { const [v, q] = p.f[i]; return v == null ? null : { k: d[0], label: d[1], value: fFmt(d, v), pct: q, hib: !!d[5], gloss: d[2] + ".", tip: `${d[1]}: ${fFmt(d, v)}` }; }).filter(Boolean), half = Math.ceil(rows.length / 2), cols = el("div", "pctcols");
+    cols.append(pctChart([{ title: "Production", rows: rows.slice(0, half) }], 0), pctChart([{ title: "Rates and makeup", rows: rows.slice(half) }], 1)); const pg = el("div", "ppage"); pg.append(cols); host.append(pg, el("p", "note pctnote", `Against every ${p.p} drafted since ${P.meta.first}.`));
+    const c2 = card("Closest past prospects", "college numbers, and where they were picked"); host.append(c2);
+    const t2 = table([{ end: 1, cols: [{ h: "Player", cls: "l fz" }, { h: "Match" }, { h: "Class" }, { h: "School", cls: "l" }, { h: "Pick" }, { h: "Grade" }] }, { name: "NFL FP/G", end: 1, cols: [{ h: "Yr 1" }, { h: "Yr 2" }, { h: "Yr 3" }] }], { front: false });
+    for (const [id, sim] of p.cm) { const x = m.get(id); if (!x) continue; const y = (j) => { const e = td(x.y && x.y[j] != null ? num(x.y[j]) : ""); if (x.y && x.y[j] != null) paint(e, nflPct(x.p, x.y[j])); return e; }; t2.addRow([x.id ? playerCell(x.n, x.id, "l fz") : td(x.n, "l fz"), td(String(sim)), td(String(x.c)), td(schoolOf(x), "l"), td(String(x.pk)), td(String(x.gr)), y(0), y(1), y(2)]); }
+    c2.append(t2.box, el("p", "note", "Match is 100 for identical college numbers, size and draft position. A blank NFL season hasn't been played; 0.0 is a season he didn't play."));
+  }
+  async function prospect(main, id) {
+    await loadScript("data/prospects.js").catch(() => null); const p = prospectOf(id); main.textContent = "";
+    if (!p) { main.append(el("p", "load", "No player with that id.")); return; }
+    const P = window.FB_PROSPECTS, mob = isMobile(), bar = el("div", "pgbar pgbar3"), mug = el("div", "pgbmug"); if (p.logo) { const im = el("img", "mug schlogo"); im.alt = ""; im.src = p.logo; im.addEventListener("error", () => im.remove()); mug.append(im); }
+    const txt = el("div", "pgbtxt"), nr = el("div", "pgbnrow"), ln = el("div", "pbline"); nr.append(el("h2", "pgbname", p.n));
+    for (const x of [mob ? p.p : POS_FULL[p.p] || p.p, schoolOf(p), p.ht ? `${htFmt(Math.round(p.ht))}${p.wt ? ", " + Math.round(p.wt) : ""}` : null, p.pk ? `${p.c} ${ord(p.rd)} round, #${p.pk}` : `${p.c} class`]) if (x) { const w = el("span", "pbit"); w.append(el("span", "pbdot", "·"), el("span", null, x)); ln.append(w); }
+    const r1 = el("div", "pbrow1"); r1.append(ln); txt.append(nr, r1); bar.append(mug, txt);
+    if (main.id === "xboard") { bar.classList.add("xbar"); const x = el("button", "xpopx", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", closeXPop); bar.append(x); }
+    main.append(bar);
+    const top = el("div", "cardtop phead pagehead"), plate = el("div", "mplate"), box = el("div", "pbsum pbsone"), a = p.s[p.s.length - 1], QB = p.p === "QB";
+    const C = [["Proj", num(p.pj), pjPct(p.p, p.pj)], ["Grade", String(p.gr), p.gr], [p.pk ? "Pick" : "ESPN", "#" + (p.pk || p.rk)], ["G", String(a[2])], ...(QB ? [["Yds", a[11].toLocaleString("en-US")], ["TD", String(a[12])], ["INT", String(a[13])]] : p.p === "RB" ? [["Rush", a[7].toLocaleString("en-US")], ["Rec", String(a[3])], ["TD", String(a[5] + a[8])]] : [["Rec", String(a[3])], ["Yds", a[4].toLocaleString("en-US")], ["TD", String(a[5])]])];
+    box.style.setProperty("--n", C.length); const hd = el("div", "pbsrow pbshead"), rw = el("div", "pbsrow"); hd.append(el("span", "pbsl", "Summary")); rw.append(el("span", "pbsl", String(a[0])));
+    C.forEach(([h, v, q], i) => { hd.append(el("span", "pbsh" + (i === 3 ? " sep" : ""), h)); const c = el("span", "pbsv" + (i === 3 ? " sep" : "")); if (q != null) { const chip = el("span", "uchip pbchip", v); chip.style.background = heat(Math.round(q)).bg; c.append(chip); } else c.textContent = v; rw.append(c); });
+    box.append(hd, rw); plate.append(box); top.append(plate); main.append(top);
+    pctROs.forEach((ro) => ro.disconnect()); pctROs = []; const body = el("div", "btabbody"); collegeTab(body, p); main.append(body);
+    main.style.minHeight = ""; requestAnimationFrame(() => { bleedBar(); stickSync(); footSync(); });
+  }
+
+  // ---------- Home (1 Jan 2027, the baseball's): a box a list, five players each ----------
+  function homeBox(title, href, heads, rows, set) {
+    const sec = el("section", "hc htb"), hd = el("div", "hcb"); hd.append(el("h2", null, title)); const a = el("a", "hcl", "All →"); a.href = href; if (set) a.addEventListener("click", () => { Object.assign(S, set); save(); }); hd.append(a);
+    const t = el("table", "htab"), hr = el("tr"); heads.forEach((h, i) => hr.append(el("th", i === 1 ? "l" : i === heads.length - 1 ? "lit" : null, h))); const th = el("thead"), tb = el("tbody"); th.append(hr);
+    rows.slice(0, 5).forEach((r, i) => { const tr = el("tr"); tr.append(el("td", "rk", String(i + 1))); const nm = el("td", "l"); if (r.id) nm.append(playerLink(r.n, r.id)); else nm.textContent = r.n; tr.append(nm); r.c.forEach((v, j) => { const c = el("td", null, v); if (j === r.c.length - 1) paint(c, r.p); tr.append(c); }); if (r.id) rowPop(tr, r.id); tb.append(tr); });
+    t.append(th, tb); const bx = el("div", "hct"); bx.append(t); sec.append(hd, bx); return sec;
+  }
+  async function home(main) {
+    const [D] = await Promise.all([ensure(CUR), loadScript("data/values.js").catch(() => null), loadScript("data/prospects.js").catch(() => null), loadScript("data/ros.js").catch(() => null), loadScript("data/pre.js").catch(() => null)]);
+    const V = window.FB_VALUES, P = window.FB_PROSPECTS, RS = window.FB_ROS && window.FB_ROS.meta.season === CUR ? window.FB_ROS : null, PR = window.FB_PRE && window.FB_PRE.s[String(CUR)], byId = new Map(D.players.map((p) => [p.id, p])); main.textContent = "";
+    const hub = el("section", "home"); hub.id = "hub"; main.append(hub);
+    const prep = el("section", "hc hprep"), ph = el("div", "hcb"); ph.append(el("h2", null, `${CUR} season`), el("span", null, D.meta.through < 18 ? `through week ${D.meta.through}` : "final")); const pl = el("div", "hplinks"); for (const [h, lab] of [["#redraft", "Redraft"], ["#dynasty", "Dynasty"], ["#prospects", "Prospects"]]) { const a = el("a", null, lab); a.href = h; pl.append(a); } prep.append(ph, pl); hub.append(prep);
+    const grid = el("div", "hgrid"); hub.append(grid);
+    if (V) { const q = vqb();
+      const val = (k) => { const r = ranker(V[k].map((x) => x.v)); return V[k].filter((x) => x.p !== "PICK").slice(0, 5).map((x) => ({ n: x.n, id: IDX[x.id] ? x.id : null, c: [x.p, x.t || "", num(x.a, 0), x.v.toLocaleString("en-US")], p: r(x.v) })); };
+      grid.append(homeBox("Dynasty Values", "#dynasty", ["", "Player", "Pos", "Tm", "Age", "Value"], val("dyn" + q), { vSort: "v", vDir: -1, vPos: "ALL", vQ: "", vPage: 1 }), homeBox("Redraft Values", "#redraft", ["", "Player", "Pos", "Tm", "Age", "Value"], val("red" + q), { vSort: "v", vDir: -1, vPos: "ALL", vQ: "", vPage: 1 }));
+      const mv = (s) => { const L = V["dyn" + q].filter((x) => x.p !== "PICK"), r = ranker(L.map((x) => x.d)); return [...L].sort((a, b) => s * (b.d - a.d)).slice(0, 5).map((x) => ({ n: x.n, id: IDX[x.id] ? x.id : null, c: [x.p, x.t || "", x.v.toLocaleString("en-US"), (x.d > 0 ? "+" : "−") + Math.abs(x.d).toLocaleString("en-US")], p: r(x.d) })); };
+      grid.append(homeBox("Dynasty Risers, 30 Days", "#dynasty", ["", "Player", "Pos", "Tm", "Value", "Change"], mv(1), { vSort: "d", vDir: -1, vPos: "ALL", vQ: "", vPage: 1 }), homeBox("Dynasty Fallers, 30 Days", "#dynasty", ["", "Player", "Pos", "Tm", "Value", "Change"], mv(-1), { vSort: "d", vDir: 1, vPos: "ALL", vQ: "", vPage: 1 })); }
+    for (const pos of ["WR", "RB", "QB", "TE"]) { const k = headKey(pos), L = D.players.filter((p) => posGroup(p.pos) === pos && qualifies(p, D.meta) && M(p)[k] != null).sort((a, b) => M(b)[k] - M(a)[k]), QB = pos === "QB";
+      grid.append(homeBox(`${QB ? "FP/G" : "xFP/G"} Leaders, ${pos}`, "#leaders", ["", "Player", "Tm", "G", QB ? "xFP/G" : "FP/G", QB ? "FP/G" : "xFP/G"], L.slice(0, 5).map((p) => ({ n: p.n, id: p.id, c: [p.tm, String(p.g || 0), num(QB ? M(p).xfpg : M(p).fpg), num(M(p)[k])], p: pctOf(CUR, pos, k, M(p)[k]) })), { pos, season: CUR, qualOnly: true, sort: null, lbQ: "", lbPage: 1 })); }
+    if (RS && PR) { const L = Object.keys(PR).map((id) => ({ id, p: byId.get(id), r: RS.p[id], v: PR[id] })).filter((x) => x.p && x.r && x.r.ros >= 8 && x.v.p != null).map((x) => ({ ...x, d: x.r.ros - x.v.p })).sort((a, b) => b.d - a.d), r = ranker(L.map((x) => x.d));
+      grid.append(homeBox("Beating the Preseason", "#week", ["", "Player", "Pos", "Pre", "Now", "Change"], L.slice(0, 5).map((x) => ({ n: x.p.n, id: x.id, c: [posGroup(x.p.pos), num(x.v.p), num(x.r.ros), sgn(x.d)], p: r(x.d) })))); }
+    if (P) { const L = P.p.filter((p) => p.c === P.meta.next).sort((a, b) => b.pj - a.pj); grid.append(homeBox(`${P.meta.next} Prospects`, "#prospects", ["", "Player", "Pos", "ESPN", "Grade", "Proj"], L.slice(0, 5).map((p) => ({ n: p.n, id: p.id, c: [p.p, String(p.rk || p.pk), String(p.gr), num(p.pj)], p: pjPct(p.p, p.pj) })), { pcClass: P.meta.next, pcPos: "ALL", pcSort: "pj", pcDir: 0 })); }
+    hub.append(el("p", "note hnote", "PPR scoring. Trade values are FantasyCalc's, from trades in real leagues."));
+  }
+
   // ---------- routing ----------
-  const PAGE_TITLE = { week: "This week", league: "League", leaders: "Leaders", teams: "Teams", roles: "Role Watch", trends: "Trends", proj: "Projections", preseason: "Preseason", archetypes: "Breakout types", schedule: "Schedule", backfields: "Backfields", team: "Backfield", coaches: "Coaches", coach: "Coach", dynasty: "Dynasty", player: "Player", settings: "Settings" };
+  const PAGE_TITLE = Object.assign(Object.fromEntries(SECTIONS.flatMap((g) => g[2])), { team: "Backfield", coach: "Coach", player: "Player" });
   function route() {
-    const h = location.hash.replace(/^#/, "") || "week", [page, a, b] = h.split("/");
-    document.querySelectorAll(".nav a[data-page]").forEach((x) => { const on = x.dataset.page === page || (page === "team" && x.dataset.page === "backfields") || (page === "coach" && x.dataset.page === "coaches"); x.classList.toggle("on", on); if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
-    { const nm = document.querySelector(".navmorebtn"); if (nm) nm.classList.toggle("on", !!document.querySelector(".navdd a.on")); }
+    const h = location.hash.replace(/^#/, "") || "home", [page, a, b] = h.split("/");
+    const sec = sectionOf(page); document.querySelectorAll("a[data-sec]").forEach((x) => { const on = x.dataset.sec === sec; x.classList.toggle("on", on); if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current"); });
     document.body.dataset.page = page; document.body.classList.toggle("lst", LIST_PAGES.has(page));   // a list page stands: main is the screen's height and only the box scrolls
     document.title = PAGE_TITLE[page] ? "Sean's Football · " + PAGE_TITLE[page] : "Sean's Football Site";
     const bs = $("#bscroll"); if (bs) { if (Object.keys(LB.keep).length > 40) LB.keep = {}; LB.keep[bs.dataset.key] = { top: bs.scrollTop, left: bs.scrollLeft }; }   // a list box's place, put back whenever that same list draws again
-    if (page === "player" && a) noteRecent(a);
+    if (page === "player" && a) { if (IDX[a]) noteRecent(a); if (S.lastPage !== h) { S.ptab = "stats"; S.ptabx = 0; } }
     const main = $("main"), same = S.lastPage === h;
     if (page === "player" && same) main.style.minHeight = main.offsetHeight + "px"; else main.style.minHeight = "";   // a player's page redrawn in place (a season, a tab) keeps its height through the Loading… line, so the page stays where it was
     main.innerHTML = '<p class="load">Loading…</p>';
-    const go = page === "week" ? weekPage(main) : page === "league" ? leaguePage(main) : page === "player" ? player(main, a) : page === "settings" ? settingsPage(main, a) : page === "backfields" ? backfields(main) : page === "team" ? teamPage(main, a, b) : page === "coaches" ? coaches(main) : page === "coach" ? coachPage(main, a) : page === "roles" ? roleWatch(main) : page === "trends" ? trendsPage(main) : page === "proj" ? projPage(main) : page === "preseason" ? preseasonPage(main) : page === "archetypes" ? archetypesPage(main) : page === "schedule" ? schedulePage(main) : page === "teams" ? teamsPage(main) : page === "dynasty" ? dynasty(main) : leaders(main);
+    const go = page === "home" ? home(main) : page === "redraft" ? values(main, false) : page === "dynasty" ? values(main, true) : page === "prospects" ? prospects(main) : page === "classes" ? classes(main) : page === "week" ? weekPage(main) : page === "league" ? leaguePage(main) : page === "player" ? player(main, a) : page === "settings" ? settingsPage(main, a) : page === "backfields" ? backfields(main) : page === "team" ? teamPage(main, a, b) : page === "coaches" ? coaches(main) : page === "coach" ? coachPage(main, a) : page === "roles" ? roleWatch(main) : page === "trends" ? trendsPage(main) : page === "proj" ? projPage(main) : page === "preseason" ? preseasonPage(main) : page === "archetypes" ? archetypesPage(main) : page === "schedule" ? schedulePage(main) : page === "teams" ? teamsPage(main) : page === "dynasty" ? dynasty(main) : leaders(main);
     Promise.resolve(go).catch((err) => { main.textContent = ""; main.style.minHeight = ""; main.append(el("p", "load", "Couldn't load that season's data. Check the connection and reload.")); console.error(err); });
     if (S.lastPage !== h) { window.scrollTo(0, 0); S.lastPage = h; save(); }
   }
